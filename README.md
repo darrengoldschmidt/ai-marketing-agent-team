@@ -1,6 +1,6 @@
 # AI Marketing Agent Team
 
-> A 7-agent system that researches, ideates, produces, reviews, and launches Meta (Facebook/Instagram) ad campaigns — with strict JSON contracts between every agent and a hard human-in-the-loop approval gate before a single dollar is ever spent.
+> A 10-agent system that researches, ideates, produces, reviews, and launches Meta (Facebook/Instagram) ad campaigns — with strict JSON contracts between every agent and a hard human-in-the-loop approval gate before a single dollar is ever spent.
 
 **Stack:** Python · JSON Schema (draft 2020-12) · Supabase Postgres (`marketing` schema, RLS) · Deno edge functions · Meta Marketing API
 
@@ -8,7 +8,7 @@
 
 ## What it does
 
-Running paid social well is a pipeline: understand the market, find an angle, write and produce the creative, check it against policy, then launch carefully and read the results. This system models that pipeline as **seven specialized agents**, each with one job and a strict input/output contract. The agents don't free-associate — every handoff is a JSON document validated against a schema before the next agent is allowed to run. If `ideation` emits something that doesn't match `IdeationReport.schema.json`, the pipeline stops there rather than passing malformed state downstream.
+Running paid social well is a pipeline: understand the market, find an angle, write and produce the creative, check it against policy, then launch carefully and read the results. This system models that pipeline as **ten specialized agents**, each with one job and a strict input/output contract. The agents don't free-associate — every handoff is a JSON document validated against a schema before the next agent is allowed to run. If `ideation` emits something that doesn't match `IdeationReport.schema.json`, the pipeline stops there rather than passing malformed state downstream.
 
 The design priority is **control, not autonomy.** Nothing paid happens without a human. All Meta resources are created `PAUSED`. Going live requires a second, separate approval. Budget *increases* require double approval. Only one agent in the entire system is permitted to touch the Meta Ads CLI — every external side effect funnels through a single chokepoint, so there's exactly one place to audit.
 
@@ -16,13 +16,16 @@ The design priority is **control, not autonomy.** Nothing paid happens without a
 
 | # | Agent | Responsibility | Contract (output) |
 |---|-------|----------------|-------------------|
-| 1 | **Research / Positioning** | Pull market + audience signal (ad libraries, landing pages, communities) into a structured corpus | `ResearchCorpus`, `ResearchAndPositioning` |
-| 2 | **Competitive Recon** | Vision-LLM extraction of competitor ads → structured creative attributes | `CompetitiveReconExtraction`, `CompetitiveRecon` |
-| 3 | **Ideation** | Generate and score angles; surface the top candidates | `IdeationReport` |
-| 4 | **Creative / Asset Gen** | Turn a brief into copy + produced image/video variants | `CreativeBrief`, `ProducedAssets` |
-| 5 | **Review** | Judge brand voice, conversion strength, and claim risk on top of the regex compliance lint | `ReviewReport` |
-| 6 | **Approval / Execution** | The *only* agent allowed to call the Meta CLI; builds the campaign PAUSED, emits an approval card | `MetaCampaignPlan`, `ApprovalCard`, `ExecutionResult` |
-| 7 | **Analytics** | Read performance back, attribute it, and feed learnings forward | `PerformanceReport`, `AnalyticsReport`, `CreativeLearning` |
+| 1 | **Head of Marketing** (director) | Orchestrates the pipeline, owns strategy and budget-direction calls, dispatches the specialists | — |
+| 2 | **Research / Positioning** | Pull market + audience signal (ad libraries, landing pages, communities) into a structured corpus | `ResearchCorpus`, `ResearchAndPositioning` |
+| 3 | **Competitive Recon** | Vision-LLM extraction of competitor ads → structured creative attributes | `CompetitiveReconExtraction`, `CompetitiveRecon` |
+| 4 | **Ideation** | Generate and score angles; surface the top candidates | `IdeationReport` |
+| 5 | **Creative / Copy** | Turn a brief into copy + produced image/video variants | `CreativeBrief`, `ProducedAssets` |
+| 6 | **Ads Plumbing** | Verify the tracking substrate — pixel/CAPI health, account wiring, naming — before spend | `AdsPlumbingReport` |
+| 7 | **Meta Campaign** | Package the approved creative into a concrete Meta campaign structure | `MetaCampaignPlan` |
+| 8 | **Review** | Judge brand voice, conversion strength, and claim risk on top of the regex compliance lint | `ReviewReport` |
+| 9 | **Approval / Execution** | The *only* agent allowed to call the Meta CLI; builds the campaign PAUSED, emits an approval card | `ApprovalCard`, `ApprovalDecision`, `ExecutionResult` |
+| 10 | **Analytics / Growth** | Read performance back, attribute it, and feed learnings forward into the next cycle | `PerformanceReport`, `AnalyticsReport`, `CreativeLearning` |
 
 The **orchestrator** (`lib/orchestrator/`) is the loop body: it dispatches agents in order, validates each handoff against `schemas/*.schema.json`, and persists every validated payload to Postgres. It is a *workflow*, not a daemon — deterministic, inspectable, resumable from database state.
 
