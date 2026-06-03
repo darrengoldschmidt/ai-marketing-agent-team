@@ -1,0 +1,147 @@
+{
+  "rule_pack_id": "hype_language",
+  "rule_pack_version": "0.1.0",
+  "description": "Regex pack for hype, superlative, and deceptive-urgency language that Meta routinely flags as low-quality or misleading. Targets guaranteed results, transformation promises, secret-formula framings, miracle claims, deceptive scarcity, clickbait-style hooks, and one-trick framings. Rationales reference Meta policy categories, not specific businesses (D-024).",
+  "rules": [
+    {
+      "rule_id": "hype_001_guaranteed_results",
+      "pattern": "(?i)\\bguaranteed\\s+(results|outcomes?|success|income|returns?|profits?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits guaranteed-outcome claims that cannot be substantiated",
+      "suggested_fix": "Describe what the product or service does without promising a specific outcome"
+    },
+    {
+      "rule_id": "hype_002_100_percent_guaranteed",
+      "pattern": "(?i)\\b100\\s*%\\s+guaranteed\\b",
+      "severity": "block",
+      "rationale": "Meta policy: absolute guarantee language is misleading without verifiable backing",
+      "suggested_fix": "Remove the absolute guarantee; describe the refund or trial policy if relevant"
+    },
+    {
+      "rule_id": "hype_003_transform_your_life",
+      "pattern": "(?i)\\btransform\\s+(your|my|their|his|her)\\s+(life|body|finances|relationships?)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: vague life-transformation claims trigger low-quality review",
+      "suggested_fix": "Replace with a specific, concrete outcome the product actually supports"
+    },
+    {
+      "rule_id": "hype_004_change_your_life",
+      "pattern": "(?i)\\b(change|changed|changes|changing)\\s+(your|my|their|his|her)\\s+life\\s+(forever|in|today)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: vague life-change claims trigger low-quality review",
+      "suggested_fix": "Describe a specific change the product supports rather than 'change your life'"
+    },
+    {
+      "rule_id": "hype_005_secret_formula",
+      "pattern": "(?i)\\b(secret|hidden|unknown)\\s+(formula|method|trick|hack|sauce|weapon|technique)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: 'secret formula' framings are flagged as misleading low-quality ads",
+      "suggested_fix": "Describe the actual approach without 'secret' framing"
+    },
+    {
+      "rule_id": "hype_006_miracle",
+      "pattern": "(?i)\\bmiracle\\s+(cure|product|solution|formula|treatment|results?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits 'miracle' claims",
+      "suggested_fix": "Remove 'miracle' framing entirely"
+    },
+    {
+      "rule_id": "hype_007_miraculous",
+      "pattern": "(?i)\\bmiraculous(ly)?\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: miraculous-outcome framing triggers low-quality review",
+      "suggested_fix": "Replace with concrete language describing the outcome"
+    },
+    {
+      "rule_id": "hype_008_limited_time_offer_urgency",
+      "pattern": "(?i)\\b(act|order|buy|sign\\s+up|claim)\\s+(now|today|fast)\\s+before\\s+(it'?s?\\s+too\\s+late|they'?re\\s+gone|this\\s+expires)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: deceptive urgency framing flagged as low-quality",
+      "suggested_fix": "State actual deadlines or remove the urgency framing"
+    },
+    {
+      "rule_id": "hype_009_only_x_spots_left",
+      "pattern": "(?i)\\bonly\\s+\\d+\\s+(spots?|seats?|copies|left|remaining)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: false scarcity flagged as deceptive",
+      "suggested_fix": "Only use real, verifiable scarcity numbers; otherwise remove"
+    },
+    {
+      "rule_id": "hype_010_you_wont_believe",
+      "pattern": "(?i)\\byou\\s+won'?t\\s+believe\\b",
+      "severity": "block",
+      "rationale": "Meta policy: classic clickbait phrasing flagged as low-quality",
+      "suggested_fix": "Lead with the specific claim itself instead of curiosity-gap framing"
+    },
+    {
+      "rule_id": "hype_011_this_one_trick",
+      "pattern": "(?i)\\bthis\\s+(one|simple|weird|strange)\\s+(trick|hack|secret|method)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: classic clickbait 'one trick' phrasing is flagged as low-quality",
+      "suggested_fix": "State the actual approach plainly"
+    },
+    {
+      "rule_id": "hype_012_doctors_hate_him",
+      "pattern": "(?i)\\b(doctors?|experts?|the\\s+government|insurance\\s+companies)\\s+hate\\s+(this|him|her|them)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: conspiracy-framed clickbait is prohibited",
+      "suggested_fix": "Remove the framing; explain the product on its merits"
+    },
+    {
+      "rule_id": "hype_013_shocking",
+      "pattern": "(?i)\\bshocking\\s+(truth|results?|discovery|secret|reveal)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: sensationalized 'shocking' framing flagged as low-quality",
+      "suggested_fix": "Lead with the specific information; remove the sensationalism"
+    },
+    {
+      "rule_id": "hype_014_get_rich_quick",
+      "pattern": "(?i)\\b(get\\s+rich|make\\s+\\$?\\d+[,\\d]*\\s+(in|per|a)\\s+(day|week|month)|passive\\s+income\\s+overnight)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits get-rich-quick / unrealistic-income claims",
+      "suggested_fix": "Remove specific income promises; describe what the product or program teaches"
+    },
+    {
+      "rule_id": "hype_015_overnight_success",
+      "pattern": "(?i)\\bovernight\\s+(success|results?|transformation|wealth)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits 'overnight results' framing",
+      "suggested_fix": "Describe a realistic timeline based on actual user data"
+    },
+    {
+      "rule_id": "hype_016_no_effort_required",
+      "pattern": "(?i)\\b(no|zero|without)\\s+(effort|work|experience|skill)\\s+(required|needed)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: 'no effort required' framing flagged as misleading",
+      "suggested_fix": "Be honest about what the user has to do"
+    },
+    {
+      "rule_id": "hype_017_revolutionary",
+      "pattern": "(?i)\\b(revolutionary|groundbreaking|game[-\\s]+changing|industry[-\\s]+disrupting)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: unqualified superlatives flagged as low-quality",
+      "suggested_fix": "Replace with specific descriptions of what is new or different"
+    },
+    {
+      "rule_id": "hype_018_unbelievable",
+      "pattern": "(?i)\\bunbelievable\\s+(results?|offer|deal|price)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: 'unbelievable' framing flagged as low-quality clickbait",
+      "suggested_fix": "Describe the offer with concrete numbers"
+    },
+    {
+      "rule_id": "hype_019_breakthrough",
+      "pattern": "(?i)\\b(breakthrough|never[-\\s]+before[-\\s]+seen)\\s+(formula|technology|discovery|method)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: 'breakthrough' claims flagged when unsupported by sources",
+      "suggested_fix": "Cite the specific innovation or remove the 'breakthrough' framing"
+    },
+    {
+      "rule_id": "hype_020_risk_free",
+      "pattern": "(?i)\\b(100\\s*%\\s+)?risk[-\\s]+free\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: 'risk-free' is a regulated claim requiring a clear refund policy in the same surface",
+      "suggested_fix": "State the refund policy explicitly rather than 'risk-free'"
+    }
+  ]
+}

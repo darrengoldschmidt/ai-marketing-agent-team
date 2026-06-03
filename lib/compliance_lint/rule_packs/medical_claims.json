@@ -1,0 +1,147 @@
+{
+  "rule_pack_id": "medical_claims",
+  "rule_pack_version": "0.1.0",
+  "description": "Regex pack for medical, therapy, diagnostic, and clinical-style claims. Targets cure claims, treatment claims, FDA/clinical framing, weight-loss guarantees, doctor-recommended language without proof, and 'scientifically proven' phrasing. Rationales reference Meta policy categories, not specific businesses (D-024).",
+  "rules": [
+    {
+      "rule_id": "med_001_cure_claim",
+      "pattern": "(?i)\\bcure[sd]?\\s+(your|my|the|any|every|all|his|her|their)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits direct cure claims for health conditions",
+      "suggested_fix": "Replace 'cure' with 'help with' or 'support' and avoid implying a guaranteed medical outcome"
+    },
+    {
+      "rule_id": "med_002_cure_for_condition",
+      "pattern": "(?i)\\bcure\\s+for\\s+\\w+",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits direct cure claims for health conditions",
+      "suggested_fix": "Reframe as supportive language ('helps people manage X') rather than a cure"
+    },
+    {
+      "rule_id": "med_003_treats_condition",
+      "pattern": "(?i)\\b(treats?|treating)\\s+(your|my|the|chronic|acute)?\\s*(depression|anxiety|adhd|ptsd|insomnia|diabetes|cancer|arthritis|migraines?|chronic\\s+pain)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits unproven treatment claims for medical conditions",
+      "suggested_fix": "Use 'may support people managing X' or remove the condition reference entirely"
+    },
+    {
+      "rule_id": "med_004_heals_condition",
+      "pattern": "(?i)\\b(heal|heals|healing)\\s+(your|my|the)\\s+\\w+",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits direct healing claims for medical conditions",
+      "suggested_fix": "Use 'support', 'help', or remove the medical framing"
+    },
+    {
+      "rule_id": "med_005_fda_approved",
+      "pattern": "(?i)\\bfda[-\\s]+(approved|cleared|endorsed)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: regulator-approval claims require verifiable proof and accurate scope",
+      "suggested_fix": "Only state FDA status if you can cite the exact clearance number and indication; otherwise remove"
+    },
+    {
+      "rule_id": "med_006_clinically_proven",
+      "pattern": "(?i)\\bclinically\\s+(proven|tested|validated|shown)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: clinical-proof claims require named, peer-reviewed studies",
+      "suggested_fix": "Cite the specific study or restate as 'in a study we ran...' with a link to results"
+    },
+    {
+      "rule_id": "med_007_scientifically_proven",
+      "pattern": "(?i)\\bscientifically\\s+(proven|tested|validated)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: unqualified scientific-proof claims are misleading",
+      "suggested_fix": "Replace with 'research-backed' only if you can link to specific studies, or remove the proof framing"
+    },
+    {
+      "rule_id": "med_008_doctor_recommended",
+      "pattern": "(?i)\\b(doctor|physician|dermatologist|dentist|nurse)[-\\s]+(recommended|approved|endorsed|prescribed)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: professional-endorsement claims require named, verifiable sources",
+      "suggested_fix": "Name the specific professional with credentials and consent, or remove the claim"
+    },
+    {
+      "rule_id": "med_009_lose_pounds_in_days",
+      "pattern": "(?i)\\blose\\s+\\d+\\s*(lbs?|pounds?|kgs?|kilos?|inches?)\\s+(in|within)\\s+\\d+\\s*(days?|weeks?|nights?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits specific weight-loss-in-timeframe guarantees",
+      "suggested_fix": "Avoid specific timeframe + amount combinations; use 'support healthy weight management'"
+    },
+    {
+      "rule_id": "med_010_guaranteed_weight_loss",
+      "pattern": "(?i)\\bguaranteed\\s+(weight\\s+loss|fat\\s+loss|results)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits guaranteed weight-loss outcomes",
+      "suggested_fix": "Remove the guarantee language; describe the program rather than promising outcomes"
+    },
+    {
+      "rule_id": "med_011_melt_fat",
+      "pattern": "(?i)\\b(melt|burn|torch|blast|shred)\\s+(your|my|the|belly|stubborn|body)?\\s*fat\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits unrealistic body-transformation claims",
+      "suggested_fix": "Describe activity ('strength training') rather than promising fat reduction"
+    },
+    {
+      "rule_id": "med_012_diagnostic_framing_anxiety",
+      "pattern": "(?i)\\b(diagnose|diagnosis|symptoms?\\s+of)\\s+(your|my|the)?\\s*(anxiety|depression|adhd|autism|ptsd|bipolar|ocd)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not provide medical diagnoses or imply diagnostic capability",
+      "suggested_fix": "Reframe without diagnostic language; suggest the viewer talk to a licensed professional"
+    },
+    {
+      "rule_id": "med_013_self_diagnose",
+      "pattern": "(?i)\\b(self[-\\s]+diagnose|self[-\\s]+diagnosis|am\\s+i\\s+(depressed|anxious|adhd|autistic|bipolar))\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not encourage self-diagnosis of mental-health conditions",
+      "suggested_fix": "Replace with 'wondering whether to talk to a professional' framing"
+    },
+    {
+      "rule_id": "med_014_eliminates_pain",
+      "pattern": "(?i)\\b(eliminate|eliminates|eliminating|end|ends|ending|stop|stops|stopping)\\s+(your|my|the|chronic|acute)?\\s*(pain|migraines?|headaches?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits absolute pain-elimination claims",
+      "suggested_fix": "Reframe as 'help manage' rather than 'eliminate' or 'stop'"
+    },
+    {
+      "rule_id": "med_015_reverse_aging",
+      "pattern": "(?i)\\breverse(s|d)?\\s+(aging|ageing|wrinkles|hair\\s+loss|gray\\s+hair)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits unsupported anti-aging or biological-reversal claims",
+      "suggested_fix": "Describe ingredients or routine; avoid claims of reversing biological processes"
+    },
+    {
+      "rule_id": "med_016_boost_immune_system",
+      "pattern": "(?i)\\b(boosts?|boosting|supercharges?|strengthens?)\\s+(your|my|the)?\\s*(immune\\s+system|immunity)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: unqualified immune-boosting claims trigger health-claims review",
+      "suggested_fix": "Replace with ingredient-specific framing ('contains vitamin C') without claiming an immune outcome"
+    },
+    {
+      "rule_id": "med_017_therapy_substitute",
+      "pattern": "(?i)\\b(replaces?|better\\s+than|instead\\s+of)\\s+(therapy|medication|prescription|antidepressants?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits positioning consumer products as substitutes for licensed care or medication",
+      "suggested_fix": "Position as complementary support, never as a replacement for licensed care"
+    },
+    {
+      "rule_id": "med_018_prevents_disease",
+      "pattern": "(?i)\\bprevents?\\s+(cancer|alzheimers?|diabetes|heart\\s+disease|covid|alzheimer\\s*'?s)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits disease-prevention claims for consumer products",
+      "suggested_fix": "Remove the disease-prevention framing; describe ingredients or general wellness positioning"
+    },
+    {
+      "rule_id": "med_019_natural_alternative_to_drugs",
+      "pattern": "(?i)\\bnatural\\s+(alternative|replacement)\\s+to\\s+(medication|prescription|antidepressants?|adderall|xanax|ozempic)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: prohibits framing consumer products as alternatives to prescription medications",
+      "suggested_fix": "Remove the prescription-drug comparison entirely"
+    },
+    {
+      "rule_id": "med_020_clinically_significant",
+      "pattern": "(?i)\\bclinically\\s+significant\\s+\\w+",
+      "severity": "warn",
+      "rationale": "Meta policy: clinical-significance language must be backed by named studies",
+      "suggested_fix": "Cite the specific trial or remove the clinical framing"
+    }
+  ]
+}

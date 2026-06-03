@@ -1,0 +1,24 @@
+{
+  "id": "test_business_999",
+  "legal_name": "Placeholder Meal Prep Co.",
+  "industry": "Local prepared-food delivery (weekly meal-prep subscription)",
+  "offer_summary": "Five-meal weekly box of cook-then-chilled lunches portioned for working adults. $65/week subscription. Delivered Sunday afternoon to commuter-city zips.",
+  "landing_page_url": "https://example.test/test999",
+  "brand_voice": {
+    "tone": "Plain, practical, builder-to-builder",
+    "do": ["Show the actual food", "Name the unit (one box, five lunches, one Sunday)"],
+    "dont": ["Lifestyle imagery without product", "Aspirational health claims"]
+  },
+  "forbidden_claims": ["weight loss guaranteed", "doctor recommended"],
+  "target_geographies": ["United States"],
+  "daily_spend_cap": 30.0,
+  "max_cpa": 45.0,
+  "min_roas": null,
+  "naming_pattern_overrides": {
+    "business_code": "TB999"
+  },
+  "status": "active",
+  "tracking_status": {
+    "capi_green": true
+  }
+}

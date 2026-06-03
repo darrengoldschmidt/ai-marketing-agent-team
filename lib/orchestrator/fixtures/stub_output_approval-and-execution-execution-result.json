@@ -1,0 +1,17 @@
+{
+  "business_id": "test_business_999",
+  "action_id": "00000000-0000-0000-0000-00000000f001",
+  "executionResult": {
+    "cli_invocation_id": "stub-invoke-001",
+    "executed_at": "2026-05-15T18:00:00Z",
+    "dry_run": true,
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "",
+    "meta_resource_ids": {},
+    "status": "ok",
+    "failure_kind": null,
+    "duration_ms": null,
+    "notes": "Phase 4 dry-run thin slice for the test_business_999 meal-prep fixture chain. No shell process spawned; the canonical meta ads CLI command was captured in cli_command_preview on the matching approval_actions row (action_id=00000000-0000-0000-0000-00000000f001). dry_run=true keeps meta_resource_ids={} and stdout/stderr empty per the Phase 4 contract."
+  }
+}

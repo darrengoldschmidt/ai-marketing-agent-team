@@ -1,0 +1,133 @@
+{
+  "rule_pack_id": "personal_attributes",
+  "rule_pack_version": "0.1.0",
+  "description": "Regex pack for Meta's personal-attributes policy. Ads may not imply or attest knowledge of a viewer's personal attributes (mental-health condition, financial status, sexual orientation, etc.). Compliance-safe rewrites use conditional grammar: 'Did you experience X?' or 'Have you noticed X?' rather than 'You have X' or 'Are you X?'. Rationales reference Meta policy categories, not specific businesses (D-024).",
+  "rules": [
+    {
+      "rule_id": "attr_001_are_you_depressed",
+      "pattern": "(?i)\\bare\\s+you\\s+(depressed|anxious|bipolar|autistic|adhd|adhd-?diagnosed|suicidal|burned[-\\s]+out)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not address viewers as if their mental-health attribute is known",
+      "suggested_fix": "Use conditional framing: 'Have you noticed feeling low recently?' or 'Did you experience X this week?'"
+    },
+    {
+      "rule_id": "attr_002_do_you_suffer_from",
+      "pattern": "(?i)\\bdo\\s+you\\s+(suffer|struggle)\\s+(from|with)\\s+\\w+",
+      "severity": "block",
+      "rationale": "Meta policy: 'do you suffer from' attributes a condition to the viewer",
+      "suggested_fix": "Rewrite as 'Have you experienced X?' or 'Looking for support with X?'"
+    },
+    {
+      "rule_id": "attr_003_people_with_condition",
+      "pattern": "(?i)\\bpeople\\s+(with|who\\s+have)\\s+(adhd|anxiety|depression|autism|ptsd|ocd|bipolar|diabetes|chronic\\s+pain)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not target audiences using protected health attributes",
+      "suggested_fix": "Reframe around the situation or behavior, not the diagnosis ('people who get distracted easily')"
+    },
+    {
+      "rule_id": "attr_004_as_someone_who_struggles",
+      "pattern": "(?i)\\bas\\s+someone\\s+who\\s+(struggles|suffers|deals|lives)\\s+(with|from)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: addressing the viewer as someone with a struggle attests a personal attribute",
+      "suggested_fix": "Rewrite without addressing the viewer's identity: 'If this feels familiar...'"
+    },
+    {
+      "rule_id": "attr_005_youre_struggling_with",
+      "pattern": "(?i)\\byou'?re\\s+(struggling|suffering|dealing)\\s+(with|from)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: asserting the viewer's struggle attests a personal attribute",
+      "suggested_fix": "Rewrite conditionally: 'If you've noticed X recently...'"
+    },
+    {
+      "rule_id": "attr_006_you_have_condition",
+      "pattern": "(?i)\\byou\\s+have\\s+(adhd|anxiety|depression|autism|ptsd|ocd|bipolar|diabetes)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: directly attributing a medical condition to the viewer is prohibited",
+      "suggested_fix": "Remove the attribution; ask conditionally ('Have you noticed X?')"
+    },
+    {
+      "rule_id": "attr_007_your_anxiety",
+      "pattern": "(?i)\\byour\\s+(anxiety|depression|adhd|ptsd|ocd|bipolar|autism)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: possessive 'your [condition]' attributes the condition to the viewer",
+      "suggested_fix": "Reframe in third person or with conditional grammar"
+    },
+    {
+      "rule_id": "attr_008_overweight_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(overweight|obese|fat|out\\s+of\\s+shape)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not attribute body-weight status to the viewer",
+      "suggested_fix": "Reframe around goals or behavior ('Looking to build a sustainable routine?')"
+    },
+    {
+      "rule_id": "attr_009_financial_status_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(broke|in\\s+debt|drowning\\s+in\\s+debt|struggling\\s+financially)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not attribute financial status to the viewer",
+      "suggested_fix": "Reframe around goals ('Want a clearer picture of your finances?')"
+    },
+    {
+      "rule_id": "attr_010_relationship_status_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(single|divorced|lonely|recently\\s+single)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: ads may not attribute relationship status to the viewer",
+      "suggested_fix": "Reframe around the activity or community, not the viewer's status"
+    },
+    {
+      "rule_id": "attr_011_orientation_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(gay|lesbian|bisexual|trans|transgender|queer|lgbtq\\+?)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: sexual orientation and gender identity are protected attributes; ads may not attest them",
+      "suggested_fix": "Reframe around the community or interest, not viewer identity"
+    },
+    {
+      "rule_id": "attr_012_age_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+over\\s+\\d+\\s+and\\s+(struggling|suffering|tired|burned[-\\s]+out)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: combining age + condition attribution flags under personal-attributes review",
+      "suggested_fix": "Address the situation conditionally rather than asserting the viewer's age + state"
+    },
+    {
+      "rule_id": "attr_013_religion_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(christian|muslim|jewish|hindu|buddhist|atheist)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: religion is a protected attribute; ads may not attest it",
+      "suggested_fix": "Reframe around the practice or community, not the viewer's identity"
+    },
+    {
+      "rule_id": "attr_014_race_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(black|white|asian|latino|latina|hispanic|african[-\\s]+american)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: race is a protected attribute; ads may not attest it",
+      "suggested_fix": "Reframe around the interest or community, not viewer identity"
+    },
+    {
+      "rule_id": "attr_015_addiction_attribution",
+      "pattern": "(?i)\\b(are\\s+you|you'?re)\\s+(addicted|an\\s+addict|an\\s+alcoholic|in\\s+recovery)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: addiction status is sensitive; ads may not attest it",
+      "suggested_fix": "Reframe with conditional grammar and supportive framing"
+    },
+    {
+      "rule_id": "attr_016_suffering_from",
+      "pattern": "(?i)\\bsuffering\\s+from\\s+(adhd|anxiety|depression|chronic\\s+pain|insomnia|ptsd)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: 'suffering from X' frames the condition as the viewer's known attribute",
+      "suggested_fix": "Use neutral language: 'people experiencing X' or 'if X has been on your mind'"
+    },
+    {
+      "rule_id": "attr_017_tired_of_being",
+      "pattern": "(?i)\\btired\\s+of\\s+being\\s+(depressed|anxious|overweight|broke|lonely|single|fat)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: 'tired of being X' attests the viewer's attribute",
+      "suggested_fix": "Reframe around the goal or activity, not the viewer's current state"
+    },
+    {
+      "rule_id": "attr_018_we_know_youre",
+      "pattern": "(?i)\\bwe\\s+know\\s+(you'?re|you\\s+are|you\\s+have)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: claiming knowledge of the viewer's attributes is prohibited",
+      "suggested_fix": "Replace with conditional framing ('If you've been wondering whether X...')"
+    }
+  ]
+}

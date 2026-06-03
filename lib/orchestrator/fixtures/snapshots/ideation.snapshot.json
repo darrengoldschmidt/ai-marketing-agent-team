@@ -1,0 +1,99 @@
+{
+  "business_id": "test_business_999",
+  "cycle_id": "20260601-snapshot-fixture",
+  "ideationReport": {
+    "inputs_summary": {
+      "competitive_recon_present": true,
+      "n_anti_patterns_to_avoid": 1,
+      "n_competitor_ads_extracted": 2,
+      "n_reddit_threads": 2,
+      "n_white_space_claims": 3,
+      "research_and_positioning_present": true,
+      "research_corpus_present": true,
+      "research_foundation_present": false
+    },
+    "n_candidates_generated": 30,
+    "n_candidates_scored": 30,
+    "notes": "Snapshot fixture \u2014 bland generic data, 30 candidates \u2192 top 3 surfaced for fixture brevity (real cycles surface top 5). D-024 reproducibility-clean.",
+    "scoring_weights": {
+      "anti_pattern_collision": 0.45,
+      "brand_voice_fit": 0.25,
+      "real_pain_match": 0.3,
+      "white_space_fit": 0.3
+    },
+    "top_angles": [
+      {
+        "angle_id": "trial_signup_first_week_free_lunch",
+        "audience_signal_implied": "desk_lunch_working_professional_cautious_buyer",
+        "headline": "Try one week of office lunches before you commit to a subscription",
+        "hook_pattern": "trial_first_week",
+        "meta_angle": "curiosity",
+        "offer_type_proposed": "trial_signup",
+        "pain_named": "Desk-lunch working professional who has tried meal prep services that lock you in upfront",
+        "rank": 1,
+        "reasoning": "Trial-signup at pov_native visual covers two recon white_space rows simultaneously. Low-commitment framing addresses the cautious-buyer subsegment.",
+        "scores": {
+          "anti_pattern_collision": 0.0,
+          "brand_voice_fit": 1.0,
+          "composite": 0.5700000000000001,
+          "real_pain_match": 0.4,
+          "white_space_fit": 0.6666666666666666
+        },
+        "style_preset_proposed": "pov_native",
+        "supporting_evidence": [
+          "recon.white_space.offer=trial_signup",
+          "recon.white_space.visual=pov_native",
+          "businessProfile.offer_summary mentions weekly subscription model"
+        ]
+      },
+      {
+        "angle_id": "no_decision_no_takeout",
+        "audience_signal_implied": "desk_lunch_working_professional_decision_fatigued",
+        "headline": "Stop deciding about lunch. Five show up. Every Monday.",
+        "hook_pattern": "convenience_no_decisions",
+        "meta_angle": "pattern_interrupt",
+        "offer_type_proposed": "trial_signup",
+        "pain_named": "Desk-lunch working professional exhausted by daily lunch-decision overhead",
+        "rank": 2,
+        "reasoning": "Echoes the market's dominant hook but anchored to a specific desk-lunch pain. Composite is mid-range because the hook is over-claimed but the pain match is strong.",
+        "scores": {
+          "anti_pattern_collision": 0.0,
+          "brand_voice_fit": 1.0,
+          "composite": 0.515,
+          "real_pain_match": 0.55,
+          "white_space_fit": 0.3333333333333333
+        },
+        "style_preset_proposed": "editorial_documentary",
+        "supporting_evidence": [
+          "recon.hook_patterns.convenience_no_decisions prevalence=100% \u2014 market norm, NOT differentiating",
+          "businessProfile.target_audience names decision-fatigue as primary pain",
+          "VOC quote: 'I waste twenty minutes every morning deciding what to do about lunch'"
+        ]
+      },
+      {
+        "angle_id": "takeout_creep_budget_reset",
+        "audience_signal_implied": "desk_lunch_working_professional_budget_conscious",
+        "headline": "$15/day on takeout is $300/month. Five lunches Sunday-prepped is $50.",
+        "hook_pattern": "budget_math_reframe",
+        "meta_angle": "stat_flash",
+        "offer_type_proposed": "trial_signup",
+        "pain_named": "Desk-lunch working professional whose takeout creep is eating their budget",
+        "rank": 3,
+        "reasoning": "Budget reframe angle. Typographic style works for the math callout. Lower composite because typographic_poster has 50% prevalence.",
+        "scores": {
+          "anti_pattern_collision": 0.0,
+          "brand_voice_fit": 1.0,
+          "composite": 0.485,
+          "real_pain_match": 0.45,
+          "white_space_fit": 0.3333333333333333
+        },
+        "style_preset_proposed": "typographic_poster",
+        "supporting_evidence": [
+          "recon shows typographic_poster as 50% \u2014 saturated but not over-claimed",
+          "VOC quote: 'stop spending $15/day on takeout'"
+        ]
+      }
+    ],
+    "window_end": "2026-06-01T12:00:00+00:00"
+  }
+}

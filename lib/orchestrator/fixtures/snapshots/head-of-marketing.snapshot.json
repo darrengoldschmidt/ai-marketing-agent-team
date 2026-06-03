@@ -1,0 +1,43 @@
+{
+  "business_id": "test_business_999",
+  "campaignBrief": {
+    "campaignGoal": "Generate weekly-subscription trial signups from working adults in commuter cities.",
+    "campaignName": "Meal Prep Trial Week",
+    "funnelType": "Meta ad -> landing page -> trial-week checkout -> Sunday delivery -> retention email sequence",
+    "includeMarketControl": true,
+    "knownRisks": [
+      "Aspirational health claims off-brand per businessProfile.brand_voice.dont",
+      "Sunday delivery window narrow for some commuter zips"
+    ],
+    "mainDesire": "One Sunday decision that covers five weekday lunches at a predictable per-meal cost.",
+    "mainPainPoint": "Lunch decisions every weekday morning, mediocre takeout, $14-$18 average ticket.",
+    "missingInformation": [
+      "Operator has not specified Sunday delivery cutoff time"
+    ],
+    "nextAgentsToRun": [
+      "ads-plumbing",
+      "research-and-positioning"
+    ],
+    "offerToPromote": "First weekly box at trial price; subsequent weeks at $65 standard rate. Cancel anytime before the Friday cutoff.",
+    "primaryAngle": "One Sunday box, five weekday lunches. No daily decision.",
+    "primaryObjective": "Lead generation (paid trial-week signups via landing page form).",
+    "recommendedBudgetRange": "$20-$30/day",
+    "recommendedMetaObjective": "OUTCOME_LEADS for the form-based trial flow.",
+    "recommendedTestDuration": "10 days",
+    "requiredAssets": [
+      "Landing page with delivery-zip check",
+      "Two static-image ad variants",
+      "One short-form video variant"
+    ],
+    "secondaryAngles": [
+      "Per-meal cost lower than the typical takeout ticket.",
+      "Cook-then-chilled portions hold for the workweek."
+    ],
+    "successMetrics": [
+      "Cost per trial-week signup",
+      "Landing page form completion rate",
+      "Sunday delivery zip coverage rate"
+    ],
+    "targetAudienceSummary": "Working adults in commuter cities who eat lunch at their desk on weekdays and currently rely on takeout / sandwich shops."
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/AdsPlumbingReport.schema.json",
+  "title": "AdsPlumbingReport",
+  "description": "Output of the Ads Plumbing agent (Layer 0, D-017). Technical-readiness report determining whether the business is ready to BUILD paused resources and/or LAUNCH live ads. Persisted to marketing.ads_plumbing_reports. Re-read by Approval/Execution at every LAUNCH invocation as defense in depth (D-012). See .claude/agents/ads-plumbing.md and 7agentsPlan.md §Layer 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "adsPlumbingReport"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of the marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "Optional UUID of the associated marketing.campaign_briefs row. Plumbing may run without a brief during pre-campaign infrastructure setup. The DB column is nullable.",
+      "type": ["string", "null"]
+    },
+    "adsPlumbingReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "overallStatus",
+        "launchEligible",
+        "buildEligible",
+        "blockingIssues",
+        "warnings",
+        "verifiedAssets",
+        "trackingReadiness",
+        "permissionReadiness",
+        "landingPageReadiness",
+        "requiredFixesBeforeLaunch",
+        "recommendedFixesBeforeBuild",
+        "handoff"
+      ],
+      "properties": {
+        "overallStatus": {
+          "description": "Derived deterministically from launchEligible + buildEligible + blocking issues. 'not_ready' is required when buildEligible=false; 'ready_with_warnings' allowed when buildEligible=true but launchEligible=false; 'ready' only when both are true.",
+          "type": "string",
+          "enum": ["ready", "ready_with_warnings", "not_ready"]
+        },
+        "launchEligible": {
+          "description": "Can a live ad serve right now? Gates every LAUNCH CLI action via D-012 execution-layer guardrails. Implies buildEligible=true.",
+          "type": "boolean"
+        },
+        "buildEligible": {
+          "description": "Can paused-state Meta resources be created right now? Paused-state creation is harmless and is allowed even when launchEligible=false.",
+          "type": "boolean"
+        },
+        "blockingIssues": {
+          "description": "Explicit blockers — every item here means launchEligible=false. Each item is a human-readable description; the operator's remediation list lives in requiredFixesBeforeLaunch.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "warnings": {
+          "description": "Non-blocking observations. May lower confidence but do not flip launchEligible.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "verifiedAssets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["adAccountId", "businessManagerId", "pageId", "instagramAccountId", "pixelId", "datasetId", "domainVerified", "conversionEventSelected"],
+          "properties": {
+            "adAccountId": { "type": "string" },
+            "businessManagerId": { "type": "string" },
+            "pageId": { "type": "string" },
+            "instagramAccountId": { "type": "string" },
+            "pixelId": { "type": "string" },
+            "datasetId": { "type": "string" },
+            "domainVerified": { "type": "boolean" },
+            "conversionEventSelected": { "type": "string" }
+          }
+        },
+        "trackingReadiness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pixelStatus", "capiStatus", "deduplicationStatus", "eventMatchQuality", "dryRunRequired", "dryRunWindowHours", "dryRunPassed", "variancePercent"],
+          "properties": {
+            "pixelStatus": { "type": "string" },
+            "capiStatus": { "type": "string", "description": "Per D-021: if not 'green', conversion-based Analytics findings are capped at confidence 'low' regardless of volume." },
+            "deduplicationStatus": { "type": "string" },
+            "eventMatchQuality": { "type": "string" },
+            "dryRunRequired": { "type": "boolean", "description": "Default true for conversion-objective campaigns per D-011." },
+            "dryRunWindowHours": { "type": "integer", "minimum": 0, "description": "48 by default per Phase 0.25.1." },
+            "dryRunPassed": { "type": "boolean" },
+            "variancePercent": { "type": ["number", "null"], "description": "Pixel/CAPI event-count variance during the dry-run window. >10% blocks launch." }
+          }
+        },
+        "permissionReadiness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["systemUserTokenVerified", "requiredPermissionsPresent", "missingPermissions"],
+          "properties": {
+            "systemUserTokenVerified": { "type": "boolean" },
+            "requiredPermissionsPresent": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "missingPermissions": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "landingPageReadiness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urlReachable", "utmSupport", "conversionPathKnown", "notes"],
+          "properties": {
+            "urlReachable": { "type": "boolean" },
+            "utmSupport": { "type": "boolean" },
+            "conversionPathKnown": { "type": "boolean" },
+            "notes": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "requiredFixesBeforeLaunch": {
+          "description": "Operator remediation actions that flip launchEligible from false to true. One actionable item per array entry.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "recommendedFixesBeforeBuild": {
+          "description": "Non-blocking remediation actions — addresses warnings, not blockers.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "handoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["canProceedToResearch", "canProceedToCampaignBuild", "canProceedToLaunch", "reasoning"],
+          "properties": {
+            "canProceedToResearch": { "type": "boolean", "description": "Per D-017: Research may proceed even when launchEligible=false, as long as businessProfile inputs are present." },
+            "canProceedToCampaignBuild": { "type": "boolean", "description": "Mirrors buildEligible." },
+            "canProceedToLaunch": { "type": "boolean", "description": "Mirrors launchEligible." },
+            "reasoning": { "type": "string", "minLength": 1, "description": "One-paragraph human-readable explanation of the eligibility decision." }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "description": "launchEligible=true implies buildEligible=true (mirrors the CHECK constraint in marketing.ads_plumbing_reports).",
+          "if": { "properties": { "launchEligible": { "const": true } } },
+          "then": { "properties": { "buildEligible": { "const": true } } }
+        },
+        {
+          "description": "launchEligible=true implies overallStatus is not 'not_ready'.",
+          "if": { "properties": { "launchEligible": { "const": true } } },
+          "then": { "properties": { "overallStatus": { "enum": ["ready", "ready_with_warnings"] } } }
+        },
+        {
+          "description": "buildEligible=false implies overallStatus is 'not_ready'.",
+          "if": { "properties": { "buildEligible": { "const": false } } },
+          "then": { "properties": { "overallStatus": { "const": "not_ready" } } }
+        },
+        {
+          "description": "blockingIssues non-empty implies launchEligible=false.",
+          "if": {
+            "properties": { "blockingIssues": { "minItems": 1 } }
+          },
+          "then": { "properties": { "launchEligible": { "const": false } } }
+        }
+      ]
+    }
+  }
+}

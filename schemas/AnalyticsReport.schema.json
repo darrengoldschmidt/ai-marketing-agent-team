@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/AnalyticsReport.schema.json",
+  "title": "AnalyticsReport",
+  "description": "Output of the Analytics agent (#7). One AnalyticsReport per (PerformanceReport, report_type) the agent produces. The five named report_type values correspond to the five named reports in 7agentsPlan.md §7 — Summary, Ad Comparison, Placement, Audience, Funnel Diagnosis. The agent typically emits multiple AnalyticsReports per PerformanceReport invocation (one per applicable report_type). recommendations[] are the candidate actions the Approval/Execution agent (#6) may turn into approval_actions rows — Analytics itself NEVER invokes the Meta Ads CLI (D-004). The if/then invariants encode (a) EDIT_LOCKOUT — Analytics may NOT emit EDIT/PAUSE recommendations when the target campaign is in lockout (D-012 Phase 7.9 floor); (b) EMERGENCY_PAUSE — Analytics has NO PERMISSION for this action_type (D-012 hard rule); a catastrophic-outcome trigger flips flagged_for_emergency_pause=true instead, and a human emits the EMERGENCY_PAUSE manually. See .claude/agents/analytics-and-growth.md and 7agentsPlan.md §7.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "analyticsReport"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this Analytics report is anchored to (strategic anchor).",
+      "type": "string",
+      "minLength": 1
+    },
+    "analyticsReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "report_type",
+        "period",
+        "findings",
+        "recommendations",
+        "edit_lockout_status",
+        "telemetry",
+        "trigger_reason",
+        "flagged_for_emergency_pause"
+      ],
+      "properties": {
+        "report_type": {
+          "description": "Which of the five named reports this is. summary = aggregate KPI rollup. ad_comparison = head-to-head variant comparison ranked by CPA / ROAS. placement = placement-breakdown analysis (Instagram Stories vs Facebook Feed vs Audience Network). audience = age/gender/interest-cluster breakdown. funnel_diagnosis = step-by-step drop-off audit (impression → click → landing → conversion).",
+          "type": "string",
+          "enum": ["summary", "ad_comparison", "placement", "audience", "funnel_diagnosis"]
+        },
+        "period": {
+          "description": "Window the report covers. Sourced from the underlying performance_reports.window_start/_end.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["window_start", "window_end"],
+          "properties": {
+            "window_start": {
+              "description": "ISO-8601 left edge.",
+              "type": ["string", "null"]
+            },
+            "window_end": {
+              "description": "ISO-8601 right edge.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "findings": {
+          "description": "Structured analyst findings. Each entry is a concrete observation with sample_size — Analytics refuses to surface a finding it has not earned with at least one supporting row.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Finding" }
+        },
+        "recommendations": {
+          "description": "Candidate actions tied to action_type values from the marketing.approval_actions.action_type CHECK constraint subset Analytics is permitted to emit. The if/then invariants below: (a) any recommendation with action_type IN {EDIT_META_AD_DRAFT, EDIT_META_AD_SET_BUDGET, PAUSE_META_AD} requires edit_lockout_status.in_lockout=false (D-012); (b) action_type='EMERGENCY_PAUSE' is FORBIDDEN — schema rejects via enum exclusion. To surface a catastrophic outcome, Analytics flips flagged_for_emergency_pause=true and lets a human originate the action.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Recommendation" }
+        },
+        "edit_lockout_status": {
+          "description": "D-012 Phase 7.9 EDIT_LOCKOUT status for the target campaign. Set in_lockout=true when ANY of: age < 7d OR last_meaningful_edit < 48h OR weekly_conversions < 7. In lockout, the only permitted recommendation is WAIT with a stated reason. Approval/Execution re-enforces at CLI time (defense in depth); the Analytics-side check is the floor.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["in_lockout", "lockout_reason"],
+          "properties": {
+            "in_lockout": {
+              "type": "boolean"
+            },
+            "lockout_reason": {
+              "description": "Free-form text naming the lockout driver (e.g., 'age<7d (campaign created 3 days ago)', 'weekly_conversions=4 < 7 floor', 'last_meaningful_edit=12h ago < 48h floor'). Empty string when in_lockout=false.",
+              "type": "string"
+            },
+            "campaign_age_days": {
+              "description": "Age of the target campaign in days (informational; Analytics computes from meta_campaign_plans.launched_at or similar).",
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "hours_since_last_meaningful_edit": {
+              "description": "Hours since the last EDIT_META_AD_DRAFT / EDIT_META_AD_SET_BUDGET on this campaign (informational).",
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "weekly_conversions": {
+              "description": "Conversion count over the trailing 7d for the campaign's optimization event (informational).",
+              "type": ["number", "null"],
+              "minimum": 0
+            }
+          }
+        },
+        "telemetry": {
+          "description": "D-021 telemetry key set the report covers. Analytics uses these to roll up cross-campaign and to flag which axes the report surfaces. Empty arrays + null FK are acceptable for cold-start runs.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["brief_id", "variant_ids", "hook_ids", "intent_filter_ids", "matrix_test_id"],
+          "properties": {
+            "brief_id": {
+              "description": "UUID into marketing.creative_briefs. Nullable when the report aggregates across multiple briefs.",
+              "type": ["string", "null"]
+            },
+            "variant_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "hook_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "intent_filter_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "matrix_test_id": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "trigger_reason": {
+          "description": "Why this Analytics run fired. Mirrors the underlying performance_reports.trigger_reason. Required so post-mortems can replay why a report was generated.",
+          "type": "string",
+          "enum": [
+            "human_initiated",
+            "scheduled_daily",
+            "scheduled_weekly",
+            "event_meta_policy_diff",
+            "event_cpm_regime_shift",
+            "event_catastrophic_outcome"
+          ]
+        },
+        "flagged_for_emergency_pause": {
+          "description": "D-012 hard rule: Analytics CANNOT emit EMERGENCY_PAUSE recommendations. When a catastrophic outcome is detected (e.g., spend > 2x max_cpa AND zero conversions over 48h), Analytics sets this flag true; the operator decides whether to originate the EMERGENCY_PAUSE manually (the resulting approval_actions row will carry rule_id='human_initiated.emergency_pause_after_analytics_flag'). The schema's recommendations[] enum FORBIDS action_type='EMERGENCY_PAUSE' so the prohibition is mechanical.",
+          "type": "boolean"
+        },
+        "flagged_for_emergency_pause_reason": {
+          "description": "Reason text when flagged_for_emergency_pause=true. Empty string otherwise.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "Free-form Analytics agent notes (e.g., 'cold start mode — no historical winners yet', 'placement_breakdown surfaced Instagram Stories converting 2.1x Facebook Feed; CPM rollup queued', 'EDIT_LOCKOUT held — campaign at age=4d').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "EDIT_LOCKOUT invariant: any recommendation with action_type in the EDIT/PAUSE-AD set requires edit_lockout_status.in_lockout=false. Encoded as a restriction on recommendations items' action_type enum under the lockout=true branch (only WAIT and the read-only/observation set permitted).",
+          "if": {
+            "properties": {
+              "edit_lockout_status": {
+                "properties": { "in_lockout": { "const": true } },
+                "required": ["in_lockout"]
+              }
+            },
+            "required": ["edit_lockout_status"]
+          },
+          "then": {
+            "properties": {
+              "recommendations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action_type": {
+                      "enum": ["WAIT", "ANALYTICS_SUMMARY", "PULL_META_PERFORMANCE"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "flagged_for_emergency_pause=true requires flagged_for_emergency_pause_reason non-empty. The agent must name the catastrophic-outcome rule (spend > 2x max_cpa over 48h with zero conversions, or equivalent business-configured trigger).",
+          "if": {
+            "properties": { "flagged_for_emergency_pause": { "const": true } },
+            "required": ["flagged_for_emergency_pause"]
+          },
+          "then": {
+            "required": ["flagged_for_emergency_pause_reason"],
+            "properties": {
+              "flagged_for_emergency_pause_reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['review'] (post_analytics mode) when Analytics surfaces a live-edit recommendation that needs Review judgment before Approval/Execution; ['head-of-marketing'] when the learning loop suggests a fresh strategic direction; [] when the report is informational only.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "Finding": {
+      "description": "One structured analyst finding. Severity-free (findings here are observations; severity belongs to the downstream Review agent's verdict).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observation", "sample_size", "supporting_metric"],
+      "properties": {
+        "observation": {
+          "description": "Concrete observation (e.g., 'Ad v01 outperforms v02 on CPA by 30%', 'Instagram Stories converts 2.1x Facebook Feed', 'CTR dropped 40% on placement=audience_network').",
+          "type": "string",
+          "minLength": 1
+        },
+        "sample_size": {
+          "description": "Number of distinct rows supporting this observation. Analytics is forbidden from surfacing observations with sample_size < 3 in the cross-campaign rollup context — at the per-campaign report level, sample_size may be smaller (the report still surfaces but is informational only).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "supporting_metric": {
+          "description": "Which metric drove the observation (e.g., 'CPA', 'CTR', 'CPM', 'ROAS', 'conversions', 'placement_breakdown.instagram_stories.cpa').",
+          "type": "string",
+          "minLength": 1
+        },
+        "affects": {
+          "description": "Which variants / ads / placements this finding applies to.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "variant_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "ad_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "placements": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "Recommendation": {
+      "description": "Candidate action. action_type values come from a SUBSET of marketing.approval_actions.action_type — Analytics is forbidden from emitting EMERGENCY_PAUSE (D-012); the enum below enforces. The if/then invariants on the parent analyticsReport object additionally restrict EDIT/PAUSE-AD actions when edit_lockout_status.in_lockout=true.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action_type", "rationale"],
+      "properties": {
+        "action_type": {
+          "description": "Which approval_actions.action_type Analytics is recommending. EMERGENCY_PAUSE is NOT in this enum — Analytics has no permission for that action (D-012). WAIT is the only permitted recommendation when edit_lockout_status.in_lockout=true.",
+          "type": "string",
+          "enum": [
+            "WAIT",
+            "EDIT_META_AD_DRAFT",
+            "EDIT_META_AD_SET_BUDGET",
+            "PAUSE_META_AD",
+            "PAUSE_META_CAMPAIGN",
+            "DUPLICATE_META_AD",
+            "ANALYTICS_SUMMARY",
+            "PULL_META_PERFORMANCE"
+          ]
+        },
+        "target": {
+          "description": "What the action targets. Free-form object — typical keys: campaign_id, ad_set_id, ad_id, ad_concept_id, variant_id. Approval/Execution turns this into the CLI payload.",
+          "type": "object"
+        },
+        "budget_direction": {
+          "description": "Direction for budget actions. 'increase' / 'decrease' / 'hold' / 'na'. Analytics MUST classify direction (drives D-006 single-vs-double routing in Approval/Execution).",
+          "type": "string",
+          "enum": ["increase", "decrease", "hold", "na"]
+        },
+        "rationale": {
+          "description": "One-paragraph reason. References specific findings + observed metric values + the D-014 rule_id that fired.",
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_id": {
+          "description": "D-014 provenance. The named rule that produced this recommendation (e.g., 'analytics.cpa_above_floor', 'analytics.placement_underperformer', 'analytics.cold_start_wait'). Approval/Execution carries this into the resulting approval_actions row's rule_id column.",
+          "type": "string"
+        },
+        "rule_inputs": {
+          "description": "D-014 provenance: the inputs the rule read when it fired. JSONB pass-through. Approval/Execution stores this in approval_actions.rule_inputs_json.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

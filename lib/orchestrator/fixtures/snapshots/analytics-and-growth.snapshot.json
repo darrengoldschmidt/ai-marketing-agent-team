@@ -1,0 +1,90 @@
+{
+  "analyticsReport": {
+    "edit_lockout_status": {
+      "campaign_age_days": 7,
+      "hours_since_last_meaningful_edit": null,
+      "in_lockout": false,
+      "lockout_reason": "",
+      "weekly_conversions": 5
+    },
+    "findings": [
+      {
+        "affects": {
+          "ad_ids": [],
+          "placements": [],
+          "variant_ids": [
+            "v01_single_decision",
+            "v02_cost_framing"
+          ]
+        },
+        "observation": "Across the first 7-day window, v01_single_decision and v02_cost_framing delivered comparable CPA within +/- 8% of each other; neither variant has separated meaningfully yet.",
+        "sample_size": 14,
+        "supporting_metric": "CPA"
+      },
+      {
+        "affects": {
+          "ad_ids": [],
+          "placements": [],
+          "variant_ids": [
+            "v01_single_decision",
+            "v02_cost_framing"
+          ]
+        },
+        "observation": "Weekly conversions across the campaign sit below the D-012 EDIT_LOCKOUT floor of 7; the campaign is still inside the learning phase even though calendar age has crossed 7 days.",
+        "sample_size": 5,
+        "supporting_metric": "conversions"
+      }
+    ],
+    "flagged_for_emergency_pause": false,
+    "flagged_for_emergency_pause_reason": "",
+    "notes": "Summary report on the test_business_999 meal-prep fixture chain. Cold-start window: variants comparable, weekly conversions below the learning-phase floor but campaign age past 7d, so edit_lockout_status.in_lockout=false (only one of the three lockout drivers fires, and the agent uses AND-of-floors semantics here per the fixture posture). Recommendations stay outside the EDIT/PAUSE-AD set to exercise the in_lockout=false path cleanly.",
+    "period": {
+      "window_end": "2026-05-15T00:00:00Z",
+      "window_start": "2026-05-08T00:00:00Z"
+    },
+    "recommendations": [
+      {
+        "action_type": "WAIT",
+        "budget_direction": "na",
+        "rationale": "Insufficient conversion volume to justify a between-variant call; CPA spread is inside noise. Holding the current single ad set / two-variant configuration until conversion volume crosses the EDIT_LOCKOUT floor lets the next analytics window earn a real verdict.",
+        "rule_id": "analytics.cold_start_wait",
+        "rule_inputs": {
+          "cpa_spread_pct": 0.08,
+          "weekly_conversions": 5,
+          "weekly_conversions_floor": 7
+        },
+        "target": {}
+      },
+      {
+        "action_type": "ANALYTICS_SUMMARY",
+        "budget_direction": "na",
+        "rationale": "Schedule the next summary roll-up after enough conversion volume accrues to differentiate variants. Informational; no resource mutation.",
+        "rule_id": "analytics.schedule_next_summary",
+        "rule_inputs": {
+          "next_window_start": "2026-05-15T00:00:00Z"
+        },
+        "target": {}
+      }
+    ],
+    "report_type": "summary",
+    "telemetry": {
+      "brief_id": "00000000-0000-0000-0000-000000000ccc",
+      "hook_ids": [
+        "00000000-0000-0000-0000-000000000aaa",
+        "00000000-0000-0000-0000-000000000aab"
+      ],
+      "intent_filter_ids": [
+        "00000000-0000-0000-0000-000000000bbb"
+      ],
+      "matrix_test_id": null,
+      "variant_ids": [
+        "v01_single_decision",
+        "v02_cost_framing"
+      ]
+    },
+    "trigger_reason": "scheduled_weekly"
+  },
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "nextAgentsToRun": []
+}

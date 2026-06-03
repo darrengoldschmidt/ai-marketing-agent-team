@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ProducedAssets.schema.json",
+  "title": "ProducedAssets",
+  "description": "Output of the Creative and Copy agent's Producer phase (D-019). The Producer is mechanical: no creative judgment, no hook rewrites — only technical formatting flags. One ProducedAssets payload per Producer invocation; each entry in producedAssets[] maps 1:1 to a marketing.produced_assets row. The full D-021 telemetry key set is mandatory on every entry so Analytics axis rollups (D-008 / D-021) can slice by hook_id / intent_filter_id / matrix_coords without joining through creative_briefs. regeneration_count is capped at 3 per D-019 — fourth attempt is a human-review halt, not auto-retry. This schema lands pre-emptively in session 9 because the Analytics agent reads produced_assets rows (the per-asset attribute extraction feeds creative_attributes + creative_learning); the actual Producer code wires up in Phase 3. See .claude/agents/creative-and-copy.md (Producer half — pending Phase 3) and 7agentsPlan.md §3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "brief_id", "producedAssets"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this Producer output is anchored to (strategic anchor — every Producer run lives under a campaign). Optional at the top level because the per-asset rows below carry it for D-021 fast-rollup denormalization.",
+      "type": ["string", "null"]
+    },
+    "brief_id": {
+      "description": "UUID of the marketing.creative_briefs row this Producer output realizes. One creative_brief may have multiple Producer runs over time (re-generations).",
+      "type": "string",
+      "minLength": 1
+    },
+    "producedAssets": {
+      "description": "Array of produced-asset entries. Each entry maps 1:1 to a marketing.produced_assets row. At least one entry is required (a Producer run that generated zero assets is a halt, not an empty success).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ProducedAsset" }
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['meta-campaign'] after Producer lands the assets the Meta Campaign agent will package; ['creative-and-copy'] when the matrix validator fails or NSFW/brand checks force regeneration; [] when the Producer is the terminal step for an iteration.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "ProducedAsset": {
+      "description": "One produced asset. Mandatory D-021 telemetry keys (variant_id, hook_id, intent_filter_id; matrix_coords required-and-non-null iff the parent brief carries a matrix_test_id). regeneration_count capped at 3.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "variant_id",
+        "hook_id",
+        "intent_filter_id",
+        "matrix_coords",
+        "asset_type",
+        "backend",
+        "prompt",
+        "seed",
+        "aspect_ratio",
+        "regeneration_count",
+        "storage_url"
+      ],
+      "properties": {
+        "asset_id": {
+          "description": "UUID of the marketing.produced_assets row this entry corresponds to. The orchestrator INSERTs the row first and echoes the returned UUID through this field (consistent with the ad_concept_id / brief_id pattern across schemas).",
+          "type": "string",
+          "minLength": 1
+        },
+        "variant_id": {
+          "description": "Stable TEXT variant id (D-021). Matches marketing.creative_briefs.variant_plan[i].variantId and marketing.ad_concepts.variant_id. The same variant_id appears on every asset (image + overlay + voiceover) belonging to that variant.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hook_id": {
+          "description": "UUID into marketing.hook_libraries (D-021). Must match the variant's hookId in the upstream creative_brief — Producer never rewrites hooks.",
+          "type": "string",
+          "minLength": 1
+        },
+        "intent_filter_id": {
+          "description": "UUID into marketing.intent_filters (D-021). Must match the variant's intentFilterId in the upstream creative_brief.",
+          "type": "string",
+          "minLength": 1
+        },
+        "matrix_coords": {
+          "description": "D-021 telemetry coords (e.g., {\"pain_point\":\"X\",\"identity\":\"Y\"}). MUST be non-null when the upstream creative_brief.matrixTestId is set; MUST be null when no matrix test is in play. The orchestrator cross-checks against the upstream brief's matrixTestId since this schema cannot derive it.",
+          "type": ["object", "null"]
+        },
+        "asset_type": {
+          "description": "Asset modality. TEXT + CHECK in storage; same enum here. Matches marketing.produced_assets.asset_type.",
+          "type": "string",
+          "enum": ["image", "video", "voiceover", "overlay", "carousel_card"]
+        },
+        "backend": {
+          "description": "Generator backend identifier (e.g., flux2_pro, seedream_4_5, veo_3_1_fast, elevenlabs_multilingual_v2, sharp_text_overlay). TEXT not enum — the model set evolves; the locked-model list lives in D-007 / AGENT.md.",
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "description": "Backend prompt persisted for D-007 reproducibility. Empty string permitted for asset_types that do not use prompts (voiceover_script-only generation).",
+          "type": "string"
+        },
+        "seed": {
+          "description": "Backend-specific generation seed. TEXT (not INTEGER) because some backends (e.g., Veo) accept string seeds. Null when the backend does not produce deterministic outputs.",
+          "type": ["string", "null"]
+        },
+        "aspect_ratio": {
+          "description": "Native aspect ratio. D-019 hard rule: no cropping 1:1 → 9:16 and calling it vertical. Null for voiceover assets.",
+          "type": ["string", "null"],
+          "enum": [null, "1:1", "4:5", "9:16", "16:9"]
+        },
+        "regeneration_count": {
+          "description": "0..3 per D-019. Fourth attempt is a human-review halt, not auto-retry. CHECK on the underlying marketing.produced_assets.regeneration_count enforces the same range.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "storage_url": {
+          "description": "Supabase Storage URL where the rendered asset lives. Required (Producer must persist before returning). Null permitted only on a halt-with-payload (regeneration_count=3 and no usable artifact landed) — the orchestrator surfaces that as a Producer failure.",
+          "type": ["string", "null"]
+        },
+        "ocr_text": {
+          "description": "Text overlay applied on top of the image, when applicable. Captured so D-015/D-020 compliance lint and the Phase 0.26.3 OCR-readability check can audit overlay text without re-OCR'ing the image. Empty string when no overlay; null when not applicable (voiceover-only).",
+          "type": ["string", "null"]
+        },
+        "voiceover_script": {
+          "description": "Voiceover script that was synthesized for the paired voiceover asset. Null when no voiceover.",
+          "type": ["string", "null"]
+        },
+        "duration_seconds": {
+          "description": "Duration of the produced asset in seconds. Required for video / voiceover; null otherwise.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "brand_check_passed": {
+          "description": "Per-asset brand-voice / brand-visual QA flag. Null = check not yet run; true = passed; false = failed. Failure routes the asset to Review (#5) rather than auto-blocking.",
+          "type": ["boolean", "null"]
+        },
+        "nsfw_check_passed": {
+          "description": "Per-asset NSFW filter flag. Null = check not yet run; true = passed; false = failed. Failure halts the asset (no auto-retry; surface to human).",
+          "type": ["boolean", "null"]
+        },
+        "reference_image_url": {
+          "description": "D-058 — the marketing_brand_assets bucket URL of the operator-supplied reference image passed to the provider in image-to-image mode for this render. NULL = text-to-image render (no reference bound). Written at Producer-call time; immutable after that. The orchestrator's vision-check subagent reads this when running the fidelity verdict.",
+          "type": ["string", "null"]
+        },
+        "reference_fidelity_check": {
+          "description": "D-058 — verdict from the post-render vision-LLM fidelity check (D-040 subagent path, no Anthropic API call). NULL = no reference bound, conceptually undefined. 'pending' = reference bound, vision check not yet run. 'passed' / 'failed' = check completed. 'not_applicable' = variant opts out (e.g., typographic-only). On 'failed' at regeneration_count=3, the Producer raises a human-review halt per D-019.",
+          "type": ["string", "null"],
+          "enum": [null, "pending", "passed", "failed", "not_applicable"]
+        },
+        "lifecycle_status": {
+          "description": "D-055 + D-057 — explicit asset lifecycle state. Defaults to 'drafted' on Producer INSERT. Single-column state machine that the always-on cadence (D-056) reads as dedup key + the two-tier approval (D-057) gates on. **Updated transitions (D-057 added pending_build_approval 2026-05-17):** drafted→pending_build_approval|blocked, pending_build_approval→approved|drafted|blocked, approved→launched|blocked, launched→paused|killed|winner, paused→launched|killed, winner→paused|killed (regime-shift demotion), killed (terminal), blocked (terminal modulo operator override). Producer writes 'drafted'; the promote_draft_to_build Edge Function (Phase 5.x) writes 'pending_build_approval' on operator click of the promote link in the ledger; Approval/Execution writes 'approved'/'launched'/'paused'/'killed'/'blocked'; Analytics writes 'winner' + 'killed'. **The D-006 two-step human approval guarantee is preserved end-to-end** — the promote-link click is the TRIGGER that fires the Build approval email, NOT the approval itself. The schema-level default mirrors the DB-level DEFAULT.",
+          "type": "string",
+          "enum": [
+            "drafted",
+            "pending_build_approval",
+            "approved",
+            "launched",
+            "paused",
+            "killed",
+            "winner",
+            "blocked"
+          ],
+          "default": "drafted"
+        },
+        "generation_cost_usd": {
+          "description": "D-064 — per-render USD cost charged by the generation backend (Replicate Flux 2 Pro = $0.04/1MP, fal Veo 3.1 Fast = $0.10-$0.15/sec, ElevenLabs Multilingual v2 = $0.12 per 1k chars, Higgsfield Marketing Studio = per-credit). Written by the Producer at INSERT time from the provider adapter's response (replicate.cost_for_backend / fal cost field / etc.). Distinct from Meta ad spend (performance_reports.per_ad_metrics). Defaults to 0 — Analytics Summary report excludes 0 rows from cost rollup until manual backfill from produced_assets.notes lands. The CostAccumulator in lib/asset_gen/produce.py stays as the per-cycle guardrail; this field is the durable per-asset record.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        },
+        "skill_id": {
+          "description": "D-052 — back-reference to the marketing.creative_skills row the upstream variant cited (NULL when the variant did NOT cite a skill — cold-start cycles, no applicable skill for the requested style_preset, or skill-less variants). Threaded from variantPlan[i].skill_id at Producer-call time. Analytics joins wins-by-skill via this field without parsing the brief's variant_plan JSONB.",
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "description": "Free-form Producer notes (e.g., 'regenerated 2x for color-palette consistency', 'overlay text re-rendered after OCR confidence fell below 80%').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "D-019 regeneration cap invariant: regeneration_count=3 is the terminal attempt; a fourth attempt is a human-review halt rather than another Producer run. Encoded as the upper bound on regeneration_count above (maximum:3). This branch is documentary — the maximum is already enforced.",
+          "if": {
+            "properties": { "regeneration_count": { "const": 3 } },
+            "required": ["regeneration_count"]
+          },
+          "then": {
+            "properties": {
+              "regeneration_count": { "maximum": 3 }
+            }
+          }
+        },
+        {
+          "description": "voiceover invariant: asset_type='voiceover' requires voiceover_script non-null AND duration_seconds non-null. A voiceover asset without script content is a Producer programming error.",
+          "if": {
+            "properties": { "asset_type": { "const": "voiceover" } },
+            "required": ["asset_type"]
+          },
+          "then": {
+            "required": ["voiceover_script", "duration_seconds"],
+            "properties": {
+              "voiceover_script": { "type": "string", "minLength": 1 },
+              "duration_seconds": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        {
+          "description": "D-058 reference-image fidelity coherence: when reference_fidelity_check is 'pending', 'passed', or 'failed', reference_image_url MUST be non-null (you cannot verdict fidelity against a reference that was never bound). 'not_applicable' and null are exempt — they explicitly mean no reference is in play. Mirrors the DB CHECK produced_assets_fidelity_check_requires_url.",
+          "if": {
+            "properties": {
+              "reference_fidelity_check": {
+                "type": "string",
+                "enum": ["pending", "passed", "failed"]
+              }
+            },
+            "required": ["reference_fidelity_check"]
+          },
+          "then": {
+            "properties": {
+              "reference_image_url": { "type": "string", "minLength": 1 }
+            },
+            "required": ["reference_image_url"]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,469 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/MetaCampaignPlan.schema.json",
+  "title": "MetaCampaignPlan",
+  "description": "Output of the Meta Campaign agent (#4). Packages an approved CreativeBrief into a Meta-platform-shaped plan: one campaign, one or more ad sets, one or more ads. Persisted to marketing.meta_campaign_plans. The Approval/Execution agent (#6) is the SOLE reader that turns this row into `meta ads ...` CLI invocations (D-004). Each ads[i] entry carries the full D-021 telemetry key set (variant_id, hook_id, intent_filter_id, matrix_coords-when-applicable) so Analytics can join Meta performance back to creative axes via meta_ad_id. budgetGuardrails snapshots the D-012 hard floors at plan-build time for D-014 approval provenance — Approval/Execution still re-checks against CURRENT marketing.business_profiles values before each CLI call. See .claude/agents/meta-campaign.md and 7agentsPlan.md §4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "brief_id", "metaCampaignPlan"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this plan is anchored to (strategic anchor).",
+      "type": "string",
+      "minLength": 1
+    },
+    "brief_id": {
+      "description": "UUID of the marketing.creative_briefs row this plan packages (the Director-phase creative direction). A given creative_brief may have multiple meta_campaign_plans over time (e.g., re-plan after budget direction change).",
+      "type": "string",
+      "minLength": 1
+    },
+    "metaCampaignPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "campaign",
+        "adSets",
+        "ads",
+        "tracking",
+        "budgetGuardrails",
+        "status"
+      ],
+      "properties": {
+        "campaign": { "$ref": "#/$defs/Campaign" },
+        "adSets": {
+          "description": "Ad-set specs. Each entry maps 1:1 to `meta ads ad-set create` flags. Order is significant — ads[i].adSetIndex indexes into this array. At least one ad set is always required.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/AdSet" }
+        },
+        "ads": {
+          "description": "Ad specs. Each entry maps 1:1 to `meta ads ad create` flags AND carries the full D-021 telemetry key set so Analytics can join performance back to creative axes via meta_ad_id. At least one ad is always required.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/AdSpec" }
+        },
+        "tracking": { "$ref": "#/$defs/Tracking" },
+        "budgetGuardrails": { "$ref": "#/$defs/BudgetGuardrails" },
+        "status": {
+          "description": "Lifecycle status. Always 'planned' on initial Meta Campaign agent output. Approval flips it to 'approved'; Approval/Execution drives 'building' → 'built' → 'launched'. The agent MUST NOT set any other value (D-006 two-step approval + D-019 status discipline).",
+          "type": "string",
+          "enum": ["planned"]
+        },
+        "idempotencyKey": {
+          "description": "Phase 4.7 dedupe key. Always null on initial agent output — Approval/Execution mints the key before its first CLI invocation. Validator enforces null here so agents do not invent execution-layer state.",
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "description": "Free-form Meta Campaign agent notes — surfaced gaps in the upstream brief, deliberate trade-offs (e.g., 'collapsed two variants into one ad set because budget < $10/day'), missing tracking info, etc.",
+          "type": "string"
+        }
+      }
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['review'] when launch is eligible and ['review'] (without approval-and-execution) when ads_plumbing_reports.launchEligible=false — the build path remains valid (paused-state resources are harmless), but the launch path is gated upstream. The Meta Campaign agent NEVER includes 'approval-and-execution' in its output; the orchestrator routes there only after Review (#5) passes AND human Build approval lands (D-006). An empty array signals 'no auto-route — operator decides'.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "Campaign": {
+      "description": "Campaign-level Meta spec. Keys map 1:1 to `meta ads campaign create` flags. The `name` field MUST conform to the D-012 naming regex configured for this business (default in business_profiles.naming_pattern_overrides) — Approval/Execution validates the regex before invoking the CLI and refuses on mismatch (this is a hard rule the agent must internalize, but the schema does not enforce the regex itself because the pattern is per-business).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "objective",
+        "specialAdCategory",
+        "budgetMode",
+        "startTime",
+        "bidStrategy"
+      ],
+      "properties": {
+        "name": {
+          "description": "Campaign name. Must conform to the business-configured D-012 naming regex (Approval/Execution validates). Default Meta-side cap is ~400 chars; we keep it tight to fit the regex.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "objective": {
+          "description": "Meta campaign objective. Drives the optimization surface Meta exposes downstream. Picked by the Meta Campaign agent based on campaign_briefs.recommended_meta_objective + business goal.",
+          "type": "string",
+          "enum": [
+            "OUTCOME_LEADS",
+            "OUTCOME_SALES",
+            "OUTCOME_AWARENESS",
+            "OUTCOME_TRAFFIC",
+            "OUTCOME_ENGAGEMENT",
+            "OUTCOME_APP_PROMOTION"
+          ]
+        },
+        "specialAdCategory": {
+          "description": "Meta's special ad category for housing / employment / credit / social-issues advertising. Defaults to NONE; the agent MUST ask the operator if the offer touches a sensitive category (the schema does not enforce this — the prompt does).",
+          "type": "string",
+          "enum": [
+            "NONE",
+            "HOUSING",
+            "EMPLOYMENT",
+            "CREDIT",
+            "ISSUES_ELECTIONS_POLITICS",
+            "ONLINE_GAMBLING_AND_GAMING",
+            "FINANCIAL_PRODUCTS_AND_SERVICES"
+          ]
+        },
+        "budgetMode": {
+          "description": "Daily vs lifetime budget. If 'daily', dailyBudgetCents is required and lifetimeBudgetCents must be null. If 'lifetime', the inverse.",
+          "type": "string",
+          "enum": ["daily", "lifetime"]
+        },
+        "dailyBudgetCents": {
+          "description": "Required when budgetMode='daily'. Integer cents (e.g., 500 = $5/day). Null/absent when budgetMode='lifetime'.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifetimeBudgetCents": {
+          "description": "Required when budgetMode='lifetime'. Integer cents (e.g., 35000 = $350 total). Null/absent when budgetMode='daily'.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "startTime": {
+          "description": "ISO-8601 timestamp at which the campaign starts spending (subject to PAUSED state at create time — actual spend begins at LAUNCH).",
+          "type": "string",
+          "minLength": 1
+        },
+        "endTime": {
+          "description": "ISO-8601 timestamp at which the campaign ends. Null permitted (no scheduled end). For lifetime budgets, Meta requires a non-null endTime — application-layer constraint, not enforced in this schema (the agent surfaces this rule in notes).",
+          "type": ["string", "null"]
+        },
+        "bidStrategy": {
+          "description": "Meta bid strategy. Default 'LOWEST_COST_WITHOUT_CAP' for new campaigns; 'COST_CAP' or 'LOWEST_COST_WITH_BID_CAP' when business_profiles.max_cpa is set; 'LOWEST_COST_WITH_MIN_ROAS' when min_roas is set.",
+          "type": "string",
+          "enum": [
+            "LOWEST_COST_WITHOUT_CAP",
+            "LOWEST_COST_WITH_BID_CAP",
+            "COST_CAP",
+            "LOWEST_COST_WITH_MIN_ROAS"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "description": "Budget-mode invariant (D-014 provenance). budgetMode='daily' implies dailyBudgetCents is present and an integer; lifetimeBudgetCents must be null or absent. Approval/Execution re-checks the budget direction (D-006 single vs double approval) before CLI invocation.",
+          "if": {
+            "properties": { "budgetMode": { "const": "daily" } },
+            "required": ["budgetMode"]
+          },
+          "then": {
+            "required": ["dailyBudgetCents"],
+            "properties": {
+              "dailyBudgetCents": { "type": "integer", "minimum": 1 },
+              "lifetimeBudgetCents": { "type": "null" }
+            }
+          }
+        },
+        {
+          "description": "Budget-mode invariant (mirror). budgetMode='lifetime' implies lifetimeBudgetCents is present and an integer; dailyBudgetCents must be null or absent.",
+          "if": {
+            "properties": { "budgetMode": { "const": "lifetime" } },
+            "required": ["budgetMode"]
+          },
+          "then": {
+            "required": ["lifetimeBudgetCents"],
+            "properties": {
+              "lifetimeBudgetCents": { "type": "integer", "minimum": 1 },
+              "dailyBudgetCents": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "AdSet": {
+      "description": "Ad-set spec. Maps 1:1 to `meta ads ad-set create` flags. ABO vs CBO is implicit in whether budget fields are populated here vs at the campaign level (Meta convention).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "optimizationEvent",
+        "targeting",
+        "placements",
+        "attributionWindow",
+        "billingEvent"
+      ],
+      "properties": {
+        "name": {
+          "description": "Ad-set name. Must conform to the D-012 naming regex (Approval/Execution validates).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "optimizationEvent": {
+          "description": "The conversion event Meta optimizes delivery toward. Must match what tracking.conversionEvent fires. Typical values: 'Lead', 'Purchase', 'CompleteRegistration', 'AddToCart'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "targeting": {
+          "description": "Meta targeting spec. Free-form object the agent constructs from the research output's audience excavation + intent filter. Locations, age range, interests, custom audiences, lookalike audiences live here. Schema does not constrain the inner shape because Meta's targeting surface evolves; agent must produce Meta-API-valid JSON.",
+          "type": "object"
+        },
+        "placements": {
+          "description": "Placement spec. Either { automatic: true } for advantage+ placements, or an explicit object enumerating publisherPlatforms / facebookPositions / instagramPositions / etc.",
+          "type": "object"
+        },
+        "scheduledStart": {
+          "description": "Optional ISO-8601 ad-set-level start time override. Null = inherit campaign startTime.",
+          "type": ["string", "null"]
+        },
+        "scheduledEnd": {
+          "description": "Optional ISO-8601 ad-set-level end time override. Null = inherit campaign endTime.",
+          "type": ["string", "null"]
+        },
+        "dailyBudgetCents": {
+          "description": "Per-ad-set daily budget (cents) when running ABO. Null/absent when CBO (campaign-level budget). Mutually exclusive with lifetimeBudgetCents.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "lifetimeBudgetCents": {
+          "description": "Per-ad-set lifetime budget (cents) when running ABO with a fixed total. Null/absent when CBO or when daily budget is set.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "bidAmountCents": {
+          "description": "Bid amount in cents when bidStrategy is COST_CAP or LOWEST_COST_WITH_BID_CAP. Null otherwise.",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "attributionWindow": {
+          "description": "Attribution setting Meta uses to credit conversions. Carries through to performance_reports for D-021 axis rollups.",
+          "type": "string",
+          "enum": [
+            "1d_view",
+            "1d_click",
+            "7d_click",
+            "1d_click_1d_view",
+            "7d_click_1d_view"
+          ]
+        },
+        "billingEvent": {
+          "description": "What Meta bills for. IMPRESSIONS for awareness/reach; LINK_CLICKS for traffic; conversion-event billing is implicit when optimizing for conversions.",
+          "type": "string",
+          "enum": ["IMPRESSIONS", "LINK_CLICKS", "PAGE_LIKES", "POST_ENGAGEMENT"]
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "AdSpec": {
+      "description": "Single ad spec. MUST carry the full D-021 telemetry key set (variant_id, hook_id, intent_filter_id, matrix_coords-when-applicable) so Analytics can join Meta performance back to creative axes via meta_ad_id. The creative block references either a pre-existing Meta creative ID (post-Producer-phase) or produced_assets URIs (pre-Producer wire-up). adSetIndex names which adSets[i] this ad belongs to — Approval/Execution iterates and creates one Meta ad per AdSpec.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adName",
+        "adConceptId",
+        "variantId",
+        "hookId",
+        "intentFilterId",
+        "adSetIndex",
+        "creative",
+        "ctaType",
+        "trackingSpecs"
+      ],
+      "properties": {
+        "adName": {
+          "description": "Ad name. Must conform to the D-012 naming regex (Approval/Execution validates).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "adConceptId": {
+          "description": "UUID into marketing.ad_concepts. Anchors the per-variant ad-concept row that holds the columnized copy snapshot.",
+          "type": "string",
+          "minLength": 1
+        },
+        "variantId": {
+          "description": "Stable TEXT variant id (D-021). Matches marketing.creative_briefs.variant_plan[i].variantId, marketing.ad_concepts.variant_id, and (downstream) marketing.produced_assets.variant_id.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hookId": {
+          "description": "UUID into marketing.hook_libraries (D-021). Must match the variant's hookId in the upstream creative_brief.",
+          "type": "string",
+          "minLength": 1
+        },
+        "intentFilterId": {
+          "description": "UUID into marketing.intent_filters (D-021). Must match the variant's intentFilterId in the upstream creative_brief.",
+          "type": "string",
+          "minLength": 1
+        },
+        "matrixCoords": {
+          "description": "D-021 telemetry coords (e.g., {\"pain_point\":\"X\",\"identity\":\"Y\"}). Non-null when the upstream creative_brief.matrixTestId is set; null when no matrix test is in play. The orchestrator cross-checks against the upstream brief's matrixTestId since this schema cannot derive it.",
+          "type": ["object", "null"]
+        },
+        "adSetIndex": {
+          "description": "Zero-based index into adSets[]. Names which ad set this ad belongs to. Must be in range [0, adSets.length).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "creative": { "$ref": "#/$defs/Creative" },
+        "ctaType": {
+          "description": "Meta CTA enum. The Director picks a CTA label (free text) on the creative brief; the Meta Campaign agent maps it to the closest Meta enum here.",
+          "type": "string",
+          "enum": [
+            "LEARN_MORE",
+            "SIGN_UP",
+            "SHOP_NOW",
+            "DOWNLOAD",
+            "GET_OFFER",
+            "SUBSCRIBE",
+            "CONTACT_US",
+            "APPLY_NOW",
+            "BOOK_TRAVEL",
+            "GET_QUOTE",
+            "ORDER_NOW",
+            "WATCH_MORE",
+            "INSTALL_APP",
+            "REQUEST_TIME"
+          ]
+        },
+        "trackingSpecs": {
+          "description": "Meta tracking specs (conversion event + Pixel + CAPI dataset). Wraps the parent metaCampaignPlan.tracking block at the ad granularity. Free-form object matching Meta's tracking_specs surface.",
+          "type": "object"
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "Creative": {
+      "description": "Either a Meta-side creative reference (Producer-phase + Approval/Execution have already uploaded assets and have a creative_id) OR an inline reference to produced_assets URIs that Approval/Execution will upload at build time. Exactly one of creativeId vs producedAssetRefs must be non-empty — application-layer constraint, not schema-enforced because the swap happens at build time.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "creativeId": {
+          "description": "Meta creative_id when assets are already uploaded. Null pre-Producer wire-up.",
+          "type": ["string", "null"]
+        },
+        "producedAssetRefs": {
+          "description": "References into marketing.produced_assets rows. Each entry: { asset_id, aspect_ratio, role: 'primary_image' | 'thumbnail' | 'video' | 'voiceover' | 'overlay' }. Approval/Execution downloads from Supabase Storage and uploads to Meta at build time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["assetId", "aspectRatio", "role"],
+            "properties": {
+              "assetId": { "type": "string", "minLength": 1 },
+              "aspectRatio": {
+                "type": "string",
+                "enum": ["1:1", "4:5", "9:16", "16:9"]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "primary_image",
+                  "thumbnail",
+                  "video",
+                  "voiceover",
+                  "overlay",
+                  "carousel_card"
+                ]
+              }
+            }
+          }
+        },
+        "primaryText": {
+          "description": "Snapshot of the ad's primary text at plan-build time. Sourced from marketing.ad_concepts.primary_text. Approval/Execution sends this to Meta verbatim.",
+          "type": "string"
+        },
+        "headline": {
+          "description": "Snapshot of the headline at plan-build time. Sourced from marketing.ad_concepts.headline.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Snapshot of the link description at plan-build time. Sourced from marketing.ad_concepts.description.",
+          "type": "string"
+        },
+        "link": {
+          "description": "Destination URL (with UTM parameters). Approval/Execution does NOT mutate this — the Meta Campaign agent constructs it from businessProfile.landing_page_url + UTM tags.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["link"]
+    },
+    "Tracking": {
+      "description": "Pixel + CAPI + conversion event for this plan. Snapshot at plan-build time. Approval/Execution re-reads marketing.ads_plumbing_reports.launchEligible at LAUNCH time (D-017 defense in depth) — this block is the plan-time wire-up record, NOT a substitute for the runtime plumbing check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pixelId",
+        "capiDatasetId",
+        "conversionEvent",
+        "attributionSetting"
+      ],
+      "properties": {
+        "pixelId": { "type": "string", "minLength": 1 },
+        "capiDatasetId": {
+          "description": "CAPI dataset ID. Required because CAPI dual-tracking is a launch gate (D-011). Approval/Execution refuses LAUNCH if business_profiles.tracking_status.capi_green is false.",
+          "type": "string",
+          "minLength": 1
+        },
+        "conversionEvent": {
+          "description": "Conversion event name. Must match adSets[].optimizationEvent (otherwise Meta optimizes for one event while Pixel/CAPI fire another — silent attribution drift).",
+          "type": "string",
+          "minLength": 1
+        },
+        "attributionSetting": {
+          "description": "Attribution window. Should match every adSets[].attributionWindow in this plan.",
+          "type": "string",
+          "enum": [
+            "1d_view",
+            "1d_click",
+            "7d_click",
+            "1d_click_1d_view",
+            "7d_click_1d_view"
+          ]
+        }
+      }
+    },
+    "BudgetGuardrails": {
+      "description": "D-012 hard-floor snapshot at plan-build time. Approval/Execution re-checks against CURRENT marketing.business_profiles values before each CLI invocation — the snapshot here is for D-014 approval-action provenance (thresholds_snapshot_json), NOT for enforcement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dailySpendCap", "maxCpa", "minRoas"],
+      "properties": {
+        "dailySpendCap": {
+          "description": "USD ceiling on daily spend from business_profiles.daily_spend_cap. Snapshot — actual enforcement reads current value at CLI time.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "maxCpa": {
+          "description": "USD ceiling on cost-per-acquisition from business_profiles.max_cpa. Null when business has not set one.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "minRoas": {
+          "description": "ROAS floor from business_profiles.min_roas. Null when business has not set one.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "namingPatternOverrides": {
+          "description": "Snapshot of business_profiles.naming_pattern_overrides at plan-build time. Approval/Execution applies the CURRENT pattern at CLI invocation (this snapshot is informational only).",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

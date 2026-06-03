@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/CreativeLearning.schema.json",
+  "title": "CreativeLearning",
+  "description": "Output of the Analytics agent's cross-campaign rollup pass (D-008). The historicalWinners surface the Creative agent (#3) reads on its next run to bias generation toward what has actually worked. Persisted to marketing.creative_learning (one row per surfaced[] entry per the (business_id, scope, axis_key, axis_value, window_end) uniqueness key). Hard rule: every surfaced[i].sample_size MUST be >= 3 (D-021 floor — encoded as `minimum:3` on the field). Below the floor, the rollup is statistical noise and Analytics is forbidden from surfacing it. Multi-business isolation: a CreativeLearning payload is ALWAYS scoped to a single business_id — the agent never blends across businesses. See .claude/agents/analytics-and-growth.md and 7agentsPlan.md §7 (Creative learning loop / D-008).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "creativeLearning"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025). Single value — cross-campaign learning NEVER blends across business_ids.",
+      "type": "string",
+      "minLength": 1
+    },
+    "creativeLearning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_end", "surfaced"],
+      "properties": {
+        "window_end": {
+          "description": "ISO-8601 right edge of the rollup window. The Analytics agent prompt documents the canonical windows (typically trailing 14d / 30d / 90d).",
+          "type": "string",
+          "minLength": 1
+        },
+        "surfaced": {
+          "description": "Array of learning entries the Creative agent will read as historicalWinners on its next run. Each entry MUST clear the sample_size >= 3 floor (D-021); the storage layer's CHECK reinforces. May be empty: a cold-start business with no axis clearing the floor surfaces no winners and the Creative agent's next run generates from positioning alone.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/SurfacedLearning" }
+        },
+        "notes": {
+          "description": "Free-form notes from the rollup pass (e.g., 'cold start — fewer than 3 samples on every axis', 'attribute=voiceover_tone surfaced 3 values clearing floor; 11 dropped below').",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "SurfacedLearning": {
+      "description": "One surfaced learning row. Mandatory fields mirror marketing.creative_learning columns. sample_size MUST be >= 3 (D-021 floor; the storage CHECK refuses lower values, the schema's minimum keyword enforces here).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "axis_key",
+        "axis_value",
+        "sample_size",
+        "win_rate",
+        "confidence_interval",
+        "recommendation_text"
+      ],
+      "properties": {
+        "scope": {
+          "description": "D-021 axis class. attribute = visual/audio attribute rollup (color_palette, voiceover_tone, ...). hook = hook_id rollup. intent_filter = intent_filter_id rollup. matrix_axis = matrix_test axis rollup.",
+          "type": "string",
+          "enum": ["attribute", "hook", "intent_filter", "matrix_axis"]
+        },
+        "axis_key": {
+          "description": "The specific axis name within the scope. For scope=attribute, the attribute key in creative_attributes.attributes_json (e.g., color_palette). For scope=hook, the literal 'hook_id'. For scope=intent_filter, the literal 'intent_filter_id'. For scope=matrix_axis, the matrix axis name (e.g., 'pain_point').",
+          "type": "string",
+          "minLength": 1
+        },
+        "axis_value": {
+          "description": "The specific value within the axis. For scope=attribute / axis_key=color_palette, e.g., 'warm_orange'. For scope=hook, the hook_id UUID as TEXT. For scope=intent_filter, the intent_filter_id UUID as TEXT.",
+          "type": "string",
+          "minLength": 1
+        },
+        "sample_size": {
+          "description": "Number of distinct ads / variants contributing to this row. D-021 floor: MUST be >= 3. The storage CHECK on marketing.creative_learning.sample_size refuses lower values; the schema's minimum keyword enforces here. Below the floor is statistical noise.",
+          "type": "integer",
+          "minimum": 3
+        },
+        "win_rate": {
+          "description": "Win rate for this axis value over the window. Definition is business-configurable (typically 'fraction of variants in the top quartile by CPA').",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "confidence_interval": {
+          "description": "Bootstrap CI on win_rate.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["low", "high"],
+          "properties": {
+            "low": { "type": "number", "minimum": 0, "maximum": 1 },
+            "high": { "type": "number", "minimum": 0, "maximum": 1 },
+            "method": {
+              "description": "CI method (e.g., 'bootstrap_percentile', 'wilson_score').",
+              "type": "string"
+            },
+            "bootstrap_iterations": {
+              "type": ["integer", "null"],
+              "minimum": 0
+            }
+          }
+        },
+        "recommendation_text": {
+          "description": "One-sentence prose recommendation the Creative agent reads (e.g., 'Bias toward voiceover_tone=enthusiastic; 4 winners cleared the floor with mean CPA $12 vs portfolio mean $24', 'Use hook_id=<UUID> in next variant — 5 winners over trailing 30d').",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

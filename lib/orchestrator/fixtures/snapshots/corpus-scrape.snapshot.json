@@ -1,0 +1,135 @@
+{
+  "ads_library_snapshot": [
+    {
+      "ad_archive_id": "fixture_ad_001",
+      "cta": null,
+      "days_active": null,
+      "description": null,
+      "first_seen": "Jan 15, 2026",
+      "format": "image",
+      "headline": null,
+      "landing_url": "https://example-fixture-competitor.local/",
+      "last_seen": null,
+      "matched_query": "meal prep delivery weekly",
+      "page_id": null,
+      "page_name": "Generic Meal Prep Co",
+      "primary_text": "Skip the daily lunch decision. We deliver five chef-prepared lunches every Monday morning to your office or home.",
+      "raw_html_excerpt": null,
+      "screenshot_local_path": "file:///fixtures/test_business_999/ads_library/screenshots/fixture_ad_001.jpg",
+      "screenshot_uri": null
+    },
+    {
+      "ad_archive_id": "fixture_ad_002",
+      "cta": null,
+      "days_active": null,
+      "description": null,
+      "first_seen": "Mar 02, 2026",
+      "format": "image",
+      "headline": null,
+      "landing_url": "https://example-fixture-competitor-2.local/",
+      "last_seen": null,
+      "matched_query": "weekly salad delivery office",
+      "page_id": null,
+      "page_name": "Generic Salad Subscription",
+      "primary_text": "Five lunches, $50/week, dropped at your door every Sunday night.",
+      "raw_html_excerpt": null,
+      "screenshot_local_path": "file:///fixtures/test_business_999/ads_library/screenshots/fixture_ad_002.jpg",
+      "screenshot_uri": null
+    }
+  ],
+  "business_id": "test_business_999",
+  "cycle_id": "20260601-snapshot-fixture",
+  "landing_pages": [
+    {
+      "body_text_excerpt": "Generic Meal Prep Co delivers five lunches every Monday morning to working professionals who do not want to think about lunch.",
+      "hero_headline": "Five lunches every Monday, no decisions, no takeout",
+      "hero_subheadline": "Chef-prepared, refrigerated, ready in 90 seconds",
+      "page_title": "Generic Meal Prep Co \u2014 Weekly Office Lunches",
+      "pricing_present": true,
+      "primary_cta_text": "Start your first week",
+      "primary_cta_url": "https://example-fixture-competitor.local/start",
+      "proof_elements": [
+        "testimonial",
+        "press_logos"
+      ],
+      "scraped_at": "2026-06-01T11:58:00+00:00",
+      "section_headlines": [
+        "Why our lunches",
+        "Menu rotation",
+        "Pricing",
+        "Reviews",
+        "FAQ"
+      ],
+      "source_ad_archive_id": "fixture_ad_001",
+      "url": "https://example-fixture-competitor.local/"
+    }
+  ],
+  "notes": "Snapshot fixture for orchestrator chain test \u2014 bland generic data, no real client identifiers (D-024).",
+  "reddit_threads": [
+    {
+      "author": "fixture_user_a",
+      "created_utc": 1780000000.0,
+      "matched_query": "lunch decision fatigue office worker",
+      "num_comments": 8,
+      "score": 42,
+      "selftext": "Every weekday morning I waste twenty minutes figuring out what to do about lunch and then settle for whatever takeout is closest. By 3pm I'm cooked.",
+      "subreddit": "example",
+      "title": "Lunch decision fatigue at the office is wrecking my afternoons",
+      "top_comments": [
+        {
+          "author": "fixture_user_b",
+          "body": "I started doing one big Sunday prep and decision fatigue dropped to zero. Game changer.",
+          "created_utc": 1780000300.0,
+          "score": 15
+        }
+      ],
+      "url": "https://reddit.com/r/example/comments/abc123/lunch_decision_fatigue/"
+    },
+    {
+      "author": "fixture_user_c",
+      "created_utc": 1780100000.0,
+      "matched_query": "meal prep work lunch budget",
+      "num_comments": 12,
+      "score": 31,
+      "selftext": "Not for fitness, not for macros \u2014 just to stop spending $15/day on takeout.",
+      "subreddit": "example",
+      "title": "Anyone else doing batch meal prep just for work lunches?",
+      "top_comments": [
+        {
+          "author": "fixture_user_d",
+          "body": "Same here. The takeout creep is real.",
+          "created_utc": 1780100200.0,
+          "score": 9
+        }
+      ],
+      "url": "https://reddit.com/r/example/comments/def456/meal_prep_for_work_lunches/"
+    }
+  ],
+  "scraped_at": "2026-06-01T12:00:00+00:00",
+  "sources": [
+    {
+      "artifact_uri": "file:///fixtures/test_business_999/reddit/reddit_threads.json",
+      "content_hash": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1",
+      "failure_reason": null,
+      "item_count": 2,
+      "source": "reddit",
+      "status": "ok"
+    },
+    {
+      "artifact_uri": "file:///fixtures/test_business_999/ads_library/ads_library.json",
+      "content_hash": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+      "failure_reason": null,
+      "item_count": 2,
+      "source": "ads_library",
+      "status": "ok"
+    },
+    {
+      "artifact_uri": "file:///fixtures/test_business_999/landing_pages/landing_pages.json",
+      "content_hash": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+      "failure_reason": null,
+      "item_count": 1,
+      "source": "landing_pages",
+      "status": "ok"
+    }
+  ]
+}

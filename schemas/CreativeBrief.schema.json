@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/CreativeBrief.schema.json",
+  "title": "CreativeBrief",
+  "description": "Output of the Creative and Copy agent (#3) — Director phase only (D-019). Persisted to marketing.creative_briefs. The Director references hooks via approvedHookIds (UUIDs into marketing.hook_libraries) and intent filters via intentFilterIds (UUIDs into marketing.intent_filters) — bodies live in those tables and are NEVER rewritten here (D-019 hard rule, mirrors D-018). variantPlan[] enumerates the variants the Producer will mechanically render in Phase 3; for the Phase 2.9 copy-only slice, variantPlan entries carry copy blocks but no produced assets. Asset generation rows (marketing.produced_assets) land in Phase 3 with the Producer phase prompt. See .claude/agents/creative-and-copy.md and 7agentsPlan.md §3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "creativeBrief"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this creative brief is for.",
+      "type": "string",
+      "minLength": 1
+    },
+    "creativeBrief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "creativeStrategy",
+        "approvedHookIds",
+        "intentFilterIds",
+        "variantPlan",
+        "backendRouting",
+        "complianceNotes",
+        "brandNotes",
+        "status"
+      ],
+      "properties": {
+        "creativeStrategy": {
+          "description": "Director's high-level creative strategy summary. Free-form prose. Direction, not finished copy at the strategy level — variantPlan[].copy carries the variant copy.",
+          "type": "string",
+          "minLength": 1
+        },
+        "approvedHookIds": {
+          "description": "UUIDs into marketing.hook_libraries — the Director's selected hooks for this brief, ordered by Director preference. Bodies live in hook_libraries.hook_text and are NEVER inlined here (D-019). Must be a subset of the hookIds visible to the Director via the upstream ResearchAndPositioning payload.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "intentFilterIds": {
+          "description": "UUIDs into marketing.intent_filters — the Director's selected opening-line filters. Bodies live in intent_filters.opening_line and are NEVER inlined here. Must be a subset of the filterIds visible to the Director via the upstream ResearchAndPositioning payload. Empty array is invalid: at least one intent filter is always referenced (D-013 mandate that intent filter is mandatory).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "variantPlan": {
+          "description": "The variants the Producer will mechanically render in Phase 3. Each entry maps to one variant_id; the Producer emits one or more marketing.produced_assets rows per variant (image + overlay + voiceover, etc.). For the Phase 2.9 copy-only slice, copy blocks are populated but no assets are generated yet.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/VariantPlanEntry" }
+        },
+        "backendRouting": {
+          "description": "Default backend routing map for this brief. Per-variant overrides may live inside variantPlan[i].backendRouting. Backend identifiers are TEXT (the locked-model set lives in D-007, not in the schema enum, because the model set evolves).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["image", "video", "voiceover"],
+          "properties": {
+            "image": {
+              "type": "string",
+              "description": "Image backend, e.g. 'flux2_pro' or 'seedream_4_5'. Use 'flux2_pro' for general image, 'seedream_4_5' when text-heavy overlays must be readable (D-007). Empty string permitted when the brief has no image variants.",
+              "minLength": 0
+            },
+            "video": {
+              "type": "string",
+              "description": "Video backend, e.g. 'veo_3_1_fast' (D-007). Empty string permitted when the brief has no video variants.",
+              "minLength": 0
+            },
+            "voiceover": {
+              "type": "string",
+              "description": "Voiceover backend, e.g. 'elevenlabs_multilingual_v2' (D-007). Empty string permitted when the brief has no voiceover variants.",
+              "minLength": 0
+            }
+          }
+        },
+        "complianceNotes": {
+          "description": "Director-flagged compliance considerations. Each entry is an object pairing a concern with its source. Per D-015, lint runs deterministically downstream; complianceNotes here are advisory hints for the Review Agent, not lint substitutes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["concern", "source"],
+            "properties": {
+              "concern": { "type": "string", "minLength": 1 },
+              "source": {
+                "description": "Origin of the concern. Typically 'business_forbidden_claims', 'rule_pack:medical_claims', 'rule_pack:hype_language', 'director_judgment', or 'review_agent_prior_run'.",
+                "type": "string",
+                "minLength": 1
+              },
+              "mitigation": { "type": "string" }
+            }
+          }
+        },
+        "brandNotes": {
+          "description": "Brand voice / visual notes the Producer must honor. Free-form object pulled from businessProfile.brand_voice (JSONB). Bodies live in businessProfile; this slot carries Director annotations, not a copy of the brand kit.",
+          "type": "object"
+        },
+        "matrixTestId": {
+          "description": "Optional UUID into marketing.matrix_tests. Non-null = matrix testing is enabled for this brief (D-019 opt-in). Every variantPlan entry MUST then carry matrixCoords. Null = no matrix; variants have no matrixCoords.",
+          "type": ["string", "null"]
+        },
+        "ideationReportId": {
+          "description": "Session D extension. Optional UUID into marketing.ideation_reports — the IdeationReport (Session C output) the Director briefed variants from. When non-null, every variantPlan[i].ideationAngleId SHOULD reference one of the report's top_angles[i].angle_id values. Null when no IdeationReport ran for this cycle (cold-start path, before Session E orchestrator wire-up).",
+          "type": ["string", "null"]
+        },
+        "matrixTest": {
+          "description": "Inline matrix-test definition. REQUIRED when matrixTestId is null AND the Director is enabling matrix testing in this brief (the orchestrator persists this object to marketing.matrix_tests and back-fills matrixTestId). Absent when no matrix test is in play. The Director sets exactly one of: (a) matrixTestId pointing to a pre-existing matrix_tests row, (b) inline matrixTest definition, or (c) neither (no matrix testing).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["matrixName", "enabled", "axes", "expectedCellCount", "cells"],
+          "properties": {
+            "matrixName": { "type": "string", "minLength": 1 },
+            "enabled": { "type": "boolean" },
+            "axes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["axisName", "values"],
+                "properties": {
+                  "axisName": { "type": "string", "minLength": 1 },
+                  "values": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string", "minLength": 1 },
+                    "uniqueItems": true
+                  }
+                }
+              }
+            },
+            "expectedCellCount": { "type": "integer", "minimum": 1 },
+            "cells": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["matrixCoords"],
+                "properties": {
+                  "matrixCoords": { "type": "object" },
+                  "variantId": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "status": {
+          "description": "Lifecycle status of this creative brief. Matches marketing.creative_briefs.status CHECK constraint. Director-produced briefs start as 'draft'; flipped to 'approved'/'rejected' downstream by Review (#5).",
+          "type": "string",
+          "enum": ["draft", "approved", "rejected", "superseded"]
+        },
+        "notes": {
+          "description": "Free-form notes from the Director (e.g., 'matrix test disabled because budget < $20/day', 'recommend re-running research for hook diversity').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Matrix-on invariant (D-019). If matrixTestId is a non-null string, every variantPlan entry must carry matrixCoords. Matches the application-side validator in Phase 3.11.2: every produced variant must have unique matrixCoords matching one of the cells in the linked matrix_tests row. The symmetric matrix-off invariant (no matrixCoords when no matrix) is enforced application-side at insert time, not at the schema layer.",
+          "if": {
+            "properties": { "matrixTestId": { "type": "string", "minLength": 1 } },
+            "required": ["matrixTestId"]
+          },
+          "then": {
+            "properties": {
+              "variantPlan": {
+                "type": "array",
+                "items": {
+                  "required": ["matrixCoords"],
+                  "properties": {
+                    "matrixCoords": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Session D recon-grounding invariant. When ideationReportId is a non-null string, every variantPlan entry MUST carry style_preset AND visualSpec.recon_basis (non-null). Both fields are optional at the per-variant schema level to preserve backward-compat with Phase 3 first-slice briefs that pre-date Session D; this if/then makes them required when the brief was generated FROM an IdeationReport. The Director's hard rule in .claude/agents/creative-and-copy.md mirrors this constraint at the prompt layer.",
+          "if": {
+            "properties": { "ideationReportId": { "type": "string", "minLength": 1 } },
+            "required": ["ideationReportId"]
+          },
+          "then": {
+            "properties": {
+              "variantPlan": {
+                "type": "array",
+                "items": {
+                  "required": ["style_preset"],
+                  "properties": {
+                    "style_preset": { "type": "string", "minLength": 1 },
+                    "visualSpec": {
+                      "required": ["recon_basis"],
+                      "properties": {
+                        "recon_basis": { "type": "string", "minLength": 1 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['meta-campaign'] after Director output is approved. Empty during the Phase 2.9 copy-only slice — full pipeline routing wires in with Phase 3+ migrations.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "VariantPlanEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "variantId",
+        "hookId",
+        "intentFilterId",
+        "format",
+        "aspectRatios",
+        "copy",
+        "visualSpec"
+      ],
+      "properties": {
+        "variantId": {
+          "description": "Producer-assigned variant identifier (TEXT). Matches marketing.produced_assets.variant_id and marketing.ad_concepts.variant_id. Stable across Producer outputs for the same variant.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hookId": {
+          "description": "UUID into marketing.hook_libraries. Must appear in the parent creativeBrief.approvedHookIds list.",
+          "type": "string",
+          "minLength": 1
+        },
+        "intentFilterId": {
+          "description": "UUID into marketing.intent_filters. Must appear in the parent creativeBrief.intentFilterIds list.",
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "description": "Variant format. Drives Producer backend dispatch (image variants → image backend; video → video backend; carousel → image backend with N slides).",
+          "type": "string",
+          "enum": ["static_image", "video", "carousel", "reel"]
+        },
+        "aspectRatios": {
+          "description": "Aspect ratios the Producer will render NATIVELY (D-019 hard rule: no cropping 1:1 to 9:16 and calling it vertical). One produced_assets row per (variant_id, aspect_ratio).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["1:1", "4:5", "9:16", "16:9"]
+          },
+          "uniqueItems": true
+        },
+        "matrixCoords": {
+          "description": "D-021 telemetry coord object (e.g., {\"pain_point\":\"X\",\"identity\":\"Y\"}). Required when the parent brief carries matrixTestId; forbidden when it does not. Enforced via parent-level if/then.",
+          "type": "object"
+        },
+        "backendRouting": {
+          "description": "Optional per-variant override of the brief-level backendRouting. Same shape as creativeBrief.backendRouting, plus D-059 spread-mode fields.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": { "type": "string" },
+            "video": { "type": "string" },
+            "voiceover": { "type": "string" },
+            "spread": {
+              "description": "D-059 — when true, the Producer renders this variant across multiple backends (one produced_assets row per backend, all sharing the same variant_id but with distinct `backend` values). The Router's default spread list for the variant's format applies unless `spread_backends` is set. Useful early in a brand's lifecycle to explore which backend best renders the brand's voice/visual style at this style_preset; the operator picks the winner from the ledger and the Director stops spreading on subsequent variants of that style_preset (by populating business_profiles.preferred_backends[style_preset]). Defaults to false (single-backend render).",
+              "type": "boolean",
+              "default": false
+            },
+            "spread_backends": {
+              "description": "D-059 — optional explicit list of backend identifiers to spread across (overrides the Router's default spread list). Each entry must be a known backend for the variant's format (e.g., for static_image: 'flux2_pro' / 'seedream_4_5'; for video: 'veo_3_1_fast' / 'cinematic_studio_3_0' / 'soul'). Duplicates are deduped in order. Honored only when `spread=true`; ignored otherwise.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "minItems": 1
+            }
+          }
+        },
+        "copy": {
+          "description": "The variant's copy block. The Director may author copy here from the hook (referenced by hookId) but MUST NOT rewrite the hook itself — the hook text lives in marketing.hook_libraries. The Producer may apply technical formatting (line breaks, character limits) and MUST flag any change in produced_assets.notes (D-019 hard rule). Phase 2.9 'copy-only mode' means this block is populated but no produced_assets row exists yet.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["primaryText", "headline", "cta"],
+          "properties": {
+            "primaryText": {
+              "description": "Body of the ad. Plain text. The Director writes this, drawing on the hook + research; per D-019 the hook text itself is NOT pasted in verbatim — primaryText is finished ad body informed by the hook.",
+              "type": "string",
+              "minLength": 1
+            },
+            "headline": {
+              "description": "Short headline / title for the ad. Meta ads have ~40 char headline soft cap; agent may exceed but Producer flags it.",
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "description": "Meta link description (subhead). Optional in some placements.",
+              "type": "string"
+            },
+            "cta": {
+              "description": "Call-to-action button text or label, e.g. 'Learn More', 'Sign Up', 'Download'. The Director picks the CTA; the Meta Campaign agent (#4) maps it to a Meta-specific CTA enum.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "visualSpec": {
+          "description": "Director's spec for what the visual should depict. The Producer (Phase 3) consumes this as the prompt seed for the image/video backend. Director writes intent — Producer renders mechanically.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["imageOrVideoDescription", "designNotes", "avoid"],
+          "properties": {
+            "imageOrVideoDescription": {
+              "description": "What the visual depicts in 1–3 sentences. Concrete subject, action, setting. No camera-language unless the format calls for it.",
+              "type": "string",
+              "minLength": 1
+            },
+            "textOverlay": {
+              "description": "Deterministic text rendered on top of the image. For style_preset=typographic_poster or framework_diagram, the Producer renders this copy directly into the Flux prompt (Flux 2 Pro renders typography natively). For style_preset=editorial_documentary etc., textOverlay is typically empty. Phase 3.5 (Pillow/Sharp programmatic overlay) is a separate post-pass for brand-critical headlines.",
+              "type": "string"
+            },
+            "designNotes": {
+              "description": "Style direction — color palette, mood, lighting, composition. Pulled from businessProfile.brand_voice where applicable.",
+              "type": "string",
+              "minLength": 1
+            },
+            "avoid": {
+              "description": "Visual elements the Producer must NOT render (e.g., 'before/after body imagery', 'distressed faces', 'real public figures', 'copyrighted characters'). Empty array is valid only when the Director sees no risk.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "recon_basis": {
+              "description": "Session D extension. One-sentence prose grounding this visualSpec in a concrete competitiveRecon row. e.g., 'recon.white_space.visual=editorial_documentary at 0% prevalence; this variant takes that lane' or 'recon.hook_patterns shows discount_offer at 64.5% — this variant deliberately uses no-discount framing'. Optional at the schema level for backward-compat with Phase 3 first-slice variants; the parent creativeBrief's allOf branch requires it when ideationReportId is set.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "voiceoverScript": {
+          "description": "For video/reel variants only — the script the voiceover backend renders. Required when format='video' or 'reel' AND backendRouting.voiceover is non-empty. Phase 3 Producer enforces.",
+          "type": "string"
+        },
+        "durationSeconds": {
+          "description": "For video/reel variants — target duration (1–60 typically). Producer may clamp to backend support window (Veo 3.1 Fast: 8s typical).",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "style_preset": {
+          "description": "Session D extension; D-060 extended to 6 values 2026-05-17. Closed enum — the Director's pick for this variant's rendering style. The Producer's lib/asset_gen/prompt_builder.build_flux_prompt threads this through to the Flux prompt for image variants. Optional at the schema level for backward-compat with Phase 3 first-slice variants that pre-date Session D; the parent creativeBrief's allOf branch requires it when ideationReportId is set. Default behavior when omitted: editorial_documentary (matches the prior hard-coded clause). NOTE: 'hypermotion' is video-only — when the Director picks this preset, variantPlan[i].format MUST be 'video', backendRouting.video MUST be 'cinematic_studio_3_0' or 'soul' (Higgsfield Marketing Studio), and aspectRatios SHOULD default to ['9:16'] (vertical product launch). The Producer raises ProduceError when 'hypermotion' is requested for a non-video variant.",
+          "type": "string",
+          "enum": [
+            "editorial_documentary",
+            "typographic_poster",
+            "pov_native",
+            "environmental_gritty",
+            "framework_diagram",
+            "hypermotion"
+          ]
+        },
+        "ideationAngleId": {
+          "description": "Session D extension. Snake_case token referencing an IdeationReport.top_angles[i].angle_id (Session C output). The Director's variant traces back to this angle — its hook_pattern, offer_type_proposed, audience_signal_implied, and style_preset_proposed informed the variantPlan entry. Optional; null when the brief did not consume an IdeationReport (cold-start path).",
+          "type": ["string", "null"]
+        },
+        "product_sku": {
+          "description": "D-058 — when the variant's visual depicts a specific product / brand asset, the Director sets this to the slot name the operator uses in business_profiles.brand_reference_assets (e.g., 'halo_overear', or 'primary_product' for a single-hero-product business). The Producer reads brand_reference_assets[product_sku] (falling back to 'primary_product') and binds the URL to the provider in image-to-image mode. Null = no specific product depicted (typographic posters, framework diagrams, audience-surrogate lifestyle shots without a product in frame). The Director's hard rule in .claude/agents/creative-and-copy.md governs when this should and shouldn't be set.",
+          "type": ["string", "null"]
+        },
+        "fidelity_opt_out": {
+          "description": "D-058 — explicit Director signal that fidelity checking is conceptually undefined for this variant (typographic-only / framework-diagram-only / no product or person to depict). When true AND no reference image is bound, the Producer writes reference_fidelity_check='not_applicable' on the produced_asset row (rather than NULL — the explicit 'check doesn't apply' marker vs. an ambiguous absence). When true with a reference still bound (e.g., product_sku set), the bound reference wins — a reference always demands a verdict. Defaults to false.",
+          "type": "boolean",
+          "default": false
+        },
+        "skill_id": {
+          "description": "D-052 — UUID into marketing.creative_skills when this variant was authored by citing an active skill from the `availableSkills[]` Input. NULL when the variant was generated without citing a skill (cold-start cycle / no applicable skill for the requested style_preset / Director deliberately authored from scratch). The Producer threads this value onto the produced_assets row so Analytics can JOIN wins-by-skill. The Director's hard rule: when `availableSkills[]` carries an active skill matching the requested `style_preset` for this business OR template-level (skill.business_id IS NULL), the variant MUST cite that skill_id AND use the skill's `prompt_template` as the base for `visualSpec.imageOrVideoDescription`. The Director MAY augment the template (adding scene-specific details), but MUST NOT rewrite it from scratch — the skill IS the proven recipe.",
+          "type": ["string", "null"]
+        },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ResearchCorpus.schema.json",
+  "title": "ResearchCorpus",
+  "description": "L2 cycle-fresh research corpus (D-036). One ResearchCorpus payload per /run-pipeline call — scraped from public sources for the business's research_seeds, refreshed every cycle. The Director and downstream agents NEVER reason from training-data defaults for audience-pain / hook-pattern / visual-style; they read this payload (which carries real VOC quotes from Reddit, real competitor landing-page copy, and real Meta Ads Library snapshots). One row per cycle in marketing.research_cycle. Persistence is the corpus body in JSONB plus pointers (artifact URIs, content hashes, source counts) at top level for fast scans. Schema is permissive on body shape because scrapers evolve faster than the schema — fields below are the minimum every Phase A scraper emits. See lib/research_corpus/, .claude/agents/corpus-scrape.md (Session B), DECISIONS.md D-036 / D-037 / D-038.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "cycle_id", "scraped_at", "sources", "reddit_threads", "ads_library_snapshot", "landing_pages"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "cycle_id": {
+      "description": "Per-cycle identifier — same value the orchestrator threads through every other artifact this cycle (e.g., '20260514-run01'). Used to join the corpus to the rest of the cycle's outputs.",
+      "type": "string",
+      "minLength": 1
+    },
+    "scraped_at": {
+      "description": "ISO 8601 timestamp when the scrape pass finished.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "sources": {
+      "description": "Per-source summary — counts, success/failure, content hash, artifact URI on disk. Fast scan over this without paging through the body.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/SourceSummary" }
+    },
+    "reddit_threads": {
+      "description": "Verbatim Reddit threads + comments scraped via Reddit's public JSON API. Audience VOC. The Audience Excavation phase of research-and-positioning is required to quote ≥5 phrases from this list (Session C extension).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/RedditThread" }
+    },
+    "ads_library_snapshot": {
+      "description": "Meta Ads Library results for the business's competitor + adjacent-market queries. Each entry is one ad: copy, screenshots, longevity. The competitive-recon agent consumes these (Session B). May be empty if Ads Library scrape failed in this cycle (operator-paste fallback per D-038); empty array is a soft signal, not a halt.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/AdsLibraryEntry" }
+    },
+    "landing_pages": {
+      "description": "Scraped competitor landing pages (URLs harvested from ads_library_snapshot + business_profile.research_seeds.competitor_landing_urls_manual). The Director references these in visualSpec.designNotes for offer/funnel grounding.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/LandingPage" }
+    },
+    "notes": {
+      "description": "Free-form notes about this scrape pass (warnings, partial-failure context, operator commentary).",
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "SourceSummary": {
+      "description": "One entry per source attempted this cycle. Status='ok' on success; 'partial' on rate-limit or skip; 'failed' on full failure — the corpus is still emitted with empty arrays for that source so downstream agents can degrade gracefully.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "status", "item_count"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["reddit", "ads_library", "landing_pages", "trustpilot", "substack", "youtube_comments"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "partial", "failed", "skipped"]
+        },
+        "item_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "content_hash": {
+          "description": "sha256 of canonicalized body for replay/dedup detection. Null on failed/skipped.",
+          "type": ["string", "null"]
+        },
+        "artifact_uri": {
+          "description": "Local file:// URI where the raw scraper output lives. Useful for downstream re-processing without re-scraping.",
+          "type": ["string", "null"]
+        },
+        "failure_reason": {
+          "description": "Short reason string when status != 'ok' (e.g., 'rate_limited', 'auth_blocked', 'firecrawl_credits_exhausted', 'no_seeds_configured').",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "RedditThread": {
+      "description": "One Reddit thread with its top comments. Sourced from reddit.com/r/{sub}/search.json. Author handles are kept (public usernames) — quotes will be cited with username + subreddit + URL.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "subreddit", "title", "selftext", "score", "num_comments", "created_utc", "top_comments"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "subreddit": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "selftext": { "type": "string" },
+        "author": { "type": ["string", "null"] },
+        "score": { "type": "integer" },
+        "num_comments": { "type": "integer", "minimum": 0 },
+        "created_utc": { "type": "number" },
+        "matched_query": {
+          "description": "The Reddit search query that surfaced this thread, captured for traceability.",
+          "type": "string"
+        },
+        "top_comments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RedditComment" }
+        }
+      }
+    },
+    "RedditComment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["body", "score"],
+      "properties": {
+        "body": { "type": "string" },
+        "author": { "type": ["string", "null"] },
+        "score": { "type": "integer" },
+        "created_utc": { "type": "number" }
+      }
+    },
+    "AdsLibraryEntry": {
+      "description": "One ad as displayed in Meta Ads Library. Fields are the union of what the Library shows publicly; many will be null because not every ad reports every field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page_name", "matched_query"],
+      "properties": {
+        "page_name": { "type": "string", "minLength": 1 },
+        "page_id": { "type": ["string", "null"] },
+        "ad_archive_id": { "type": ["string", "null"] },
+        "first_seen": { "type": ["string", "null"] },
+        "last_seen": { "type": ["string", "null"] },
+        "days_active": { "type": ["integer", "null"], "minimum": 0 },
+        "primary_text": { "type": ["string", "null"] },
+        "headline": { "type": ["string", "null"] },
+        "description": { "type": ["string", "null"] },
+        "cta": { "type": ["string", "null"] },
+        "landing_url": { "type": ["string", "null"] },
+        "format": { "type": ["string", "null"], "enum": [null, "image", "video", "carousel", "unknown"] },
+        "screenshot_uri": {
+          "description": "Remote (Meta CDN) URL of the ad's primary creative image captured at scrape time. Meta CDN URLs embed a short-lived signed token in the oe= query parameter; expect them to expire ~1h after the scrape. Use screenshot_local_path for stable access. Null when the scraper failed to find a creative image in the markdown block.",
+          "type": ["string", "null"]
+        },
+        "screenshot_local_path": {
+          "description": "file:// URI of the locally-saved screenshot bytes (Session B addition). Populated by lib.research_corpus.ads_library.download_ad_screenshots AFTER fetch_ads_library returns, so the competitive-recon vision pass can read the bytes even after the Meta CDN URL expires. Null when download was skipped or failed; competitive-recon falls back to copy-only extraction in that case.",
+          "type": ["string", "null"]
+        },
+        "matched_query": {
+          "description": "The Ads Library search term that surfaced this ad — competitor name OR adjacent-market keyword.",
+          "type": "string"
+        },
+        "raw_html_excerpt": {
+          "description": "Truncated HTML fragment captured at scrape time. Useful for debugging when the parser misses fields.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "LandingPage": {
+      "description": "One scraped landing page. URLs are harvested from ads_library_snapshot.landing_url + business_profile.research_seeds.competitor_landing_urls_manual. Plus a normalized text body for analysis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "scraped_at"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "scraped_at": { "type": "string", "format": "date-time" },
+        "page_title": { "type": ["string", "null"] },
+        "hero_headline": { "type": ["string", "null"] },
+        "hero_subheadline": { "type": ["string", "null"] },
+        "primary_cta_text": { "type": ["string", "null"] },
+        "primary_cta_url": { "type": ["string", "null"] },
+        "section_headlines": {
+          "description": "Ordered list of H2/H3 headings as text — gives a sense of page structure (problem → solution → proof → CTA, etc.).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "proof_elements": {
+          "description": "Trust signals detected on the page (testimonials, credentials, press logos, case studies, before/afters).",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "pricing_present": { "type": "boolean" },
+        "body_text_excerpt": {
+          "description": "First ~2000 chars of cleaned body text for downstream analysis. Full markdown stored at artifact_uri on the parent SourceSummary.",
+          "type": ["string", "null"]
+        },
+        "source_ad_archive_id": {
+          "description": "ad_archive_id this landing URL came from (if harvested from ads_library_snapshot). Null when from the manual seed list.",
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

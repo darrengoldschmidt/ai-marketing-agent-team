@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ResearchFoundation.schema.json",
+  "title": "ResearchFoundation",
+  "description": "L1 stable foundation research (D-036). One ResearchFoundation per business, built once at onboarding and refreshed quarterly (or on positioning change / D-016 break trigger / operator-initiated /research-foundation). Carries the slow-moving market understanding: audience pain themes with example quotes, anti-patterns for this audience, category voice/aesthetic conventions, common offer types, white-space opportunities. Stored in marketing.research_foundation (UPSERT per business). Distinct from ResearchCorpus (L2 cycle-fresh) which carries 'what's running NOW.' Director and Research/Positioning agents read BOTH — foundation for stable context, corpus for cycle-fresh signal. See DECISIONS.md D-036, .claude/commands/research-foundation.md (TBD Session A).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "version", "last_built_at", "build_reason", "audience_pain_themes", "anti_patterns_in_visuals", "anti_patterns_in_copy", "voice_conventions", "proof_stack_patterns", "common_offer_types", "white_space_opportunities"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "description": "Monotonically increasing version per business. Each rebuild bumps this. Used to detect 'foundation has refreshed since the last cycle read it' for downstream cache invalidation.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "last_built_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "build_reason": {
+      "type": "string",
+      "enum": ["onboarding_initial", "scheduled_quarterly", "positioning_change", "performance_break", "manual_operator_request"]
+    },
+    "positioning_change_hash": {
+      "description": "sha256 of the business_profile.brand_voice + offer_summary at build time. Compared against current values on every /run-pipeline to detect positioning drift that requires an L1 rebuild.",
+      "type": "string",
+      "minLength": 1
+    },
+    "audience_pain_themes": {
+      "description": "Top audience pain themes — clustered from Reddit VOC and customer reviews. Each theme cites concrete example quotes with source URLs. Director's Audience Excavation phase quotes from here.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/AudiencePainTheme" }
+    },
+    "anti_patterns_in_visuals": {
+      "description": "What visual moves ACTIVELY REPEL this specific audience. Director's variant.visualSpec MUST NOT describe any item on this list — schema-validation refusal at Director output time. Example for high-performing-men audience: ['Andrew-Tate-style tough-guy aesthetic', 'soft-therapy pastel palette', 'AI-generated portrait of a fake CEO', 'motivational-quote-on-mountain'].",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pattern", "reason"],
+        "properties": {
+          "pattern": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 },
+          "evidence": {
+            "description": "Optional: example competitor ad URL or Reddit-thread URL showing the pattern (or showing audience reacting negatively to it).",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "anti_patterns_in_copy": {
+      "description": "What copy moves ACTIVELY REPEL this audience. Distinct from business_profile.forbidden_claims (which is brand-voice-level + compliance-driven). Anti-patterns here are AUDIENCE-LEVEL — even if a phrase isn't formally forbidden, it loses this audience. Example: 'Stop overthinking forever' (sounds gimmicky to a thoughtful audience).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pattern", "reason"],
+        "properties": {
+          "pattern": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "voice_conventions": {
+      "description": "Category-wide voice conventions surfaced from competitor copy + audience speech. Length norms, tone, common rhetorical moves. The Director uses these as guard-rails ('our category writes short declarative; if we go long-form we are differentiating, not failing').",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["typical_primary_text_length_words", "typical_headline_length_words", "tone_register", "common_rhetorical_moves"],
+      "properties": {
+        "typical_primary_text_length_words": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p25", "p50", "p75"],
+          "properties": {
+            "p25": { "type": "integer", "minimum": 0 },
+            "p50": { "type": "integer", "minimum": 0 },
+            "p75": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "typical_headline_length_words": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p25", "p50", "p75"],
+          "properties": {
+            "p25": { "type": "integer", "minimum": 0 },
+            "p50": { "type": "integer", "minimum": 0 },
+            "p75": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "tone_register": {
+          "description": "Free-form description, e.g. 'direct, authoritative, calm; declarative sentences; pain-first then framework' OR 'energetic, exclamatory, second-person heavy'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "common_rhetorical_moves": {
+          "description": "E.g., 'lead with the qualifier (\"For men who already perform...\")', 'mention the framework by name', 'price-anchor with a comparison'. Each is a move the audience has been conditioned to recognize.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "proof_stack_patterns": {
+      "description": "What proof elements competitors lean on. Helps the Director choose what to feature in the brief (credentials? testimonials? client outcomes? framework diagrams?).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pattern", "prevalence"],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "enum": ["credentials_dropped", "client_outcome_quote", "framework_named_and_diagrammed", "money_back_guarantee", "press_logos", "follower_count", "case_study_long_form", "before_after_transformation", "founder_video", "podcast_appearance", "book_authored"]
+          },
+          "prevalence": {
+            "description": "Approximate fraction of competitors observed using this pattern. 0.0-1.0.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "common_offer_types": {
+      "description": "What offers competitors deploy at the top of funnel. Helps the operator decide which to A/B test.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offer_type", "prevalence"],
+        "properties": {
+          "offer_type": {
+            "type": "string",
+            "enum": ["free_discovery_call", "paid_audit", "free_pdf_guide", "free_video_training", "quiz_funnel", "application_form", "long_sales_page_direct_buy", "free_webinar", "challenge_program", "newsletter_signup"]
+          },
+          "prevalence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "white_space_opportunities": {
+      "description": "Angles / framings / aesthetics that the category is NOT crowding. White space is where new entrants win. Each entry names the opportunity + the evidence base (which competitors confirm this gap).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["opportunity", "evidence_summary"],
+        "properties": {
+          "opportunity": { "type": "string", "minLength": 1 },
+          "evidence_summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "underlying_corpus_summary": {
+      "description": "Pointer to the corpus snapshots this foundation was distilled from. Audit trail. Reads as 'this foundation was built from N Reddit threads + M Ads Library entries + K landing pages over scrape_window dates.'",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reddit_threads_count": { "type": "integer", "minimum": 0 },
+        "ads_library_entries_count": { "type": "integer", "minimum": 0 },
+        "landing_pages_count": { "type": "integer", "minimum": 0 },
+        "scrape_window_start": { "type": "string", "format": "date-time" },
+        "scrape_window_end": { "type": "string", "format": "date-time" }
+      }
+    },
+    "notes": {
+      "description": "Free-form operator/agent notes about this foundation build.",
+      "type": "string"
+    }
+  }
+}

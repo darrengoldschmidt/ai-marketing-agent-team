@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ExecutionResult.schema.json",
+  "title": "ExecutionResult",
+  "description": "Output of the Approval/Execution agent (#6) after the Meta Ads CLI invocation returns — or after a deterministic D-012 guardrail refusal. One ExecutionResult per approval_actions row that reached the execution stage. Mirrors the JSONB shape of marketing.approval_actions.execution_result; the agent writes it back to that column. Phase 4 thin slice is dry_run=true (the agent constructs the full CLI command, captures it in cli_command_preview on the approval_actions row, and DOES NOT spawn the shell process). Phase 5b onward switches to dry_run=false against the Meta test ad account. Conditional invariants enforce status/exit_code coherence and the D-012 refusal shape (refused_by_guardrail never creates resources). See .claude/agents/approval-and-execution.md and 7agentsPlan.md §6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "action_id", "executionResult"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025). Echoed from the approval_actions row.",
+      "type": "string",
+      "minLength": 1
+    },
+    "action_id": {
+      "description": "UUID of the marketing.approval_actions row this execution corresponds to. The agent writes this JSON back to approval_actions.execution_result on the same row.",
+      "type": "string",
+      "minLength": 1
+    },
+    "executionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cli_invocation_id",
+        "executed_at",
+        "dry_run",
+        "exit_code",
+        "stdout",
+        "stderr",
+        "meta_resource_ids",
+        "status"
+      ],
+      "properties": {
+        "cli_invocation_id": {
+          "description": "Per-invocation UUID minted by Approval/Execution. Distinct from action_id — one approval_actions row may carry multiple cli_invocation_ids in audit history (e.g., dry-run trace from Phase 4 + the real run in Phase 5b would write two separate ExecutionResults if the agent ever re-runs the same action_id, which is rare but possible on idempotent retries).",
+          "type": "string",
+          "minLength": 1
+        },
+        "executed_at": {
+          "description": "ISO-8601 timestamp when the CLI invocation completed (or when the guardrail refusal landed, for status='refused_by_guardrail').",
+          "type": "string",
+          "minLength": 1
+        },
+        "dry_run": {
+          "description": "True for the Phase 4 thin slice (no shell process spawned; CLI command captured in cli_command_preview on the approval_actions row). False from Phase 5b onward against the Meta test ad account, and later against real ad accounts (Phase 6). The agent prompt makes the current mode explicit.",
+          "type": "boolean"
+        },
+        "exit_code": {
+          "description": "CLI exit code. 0 = success. 3 = auth error (halt pipeline; surface to operator; do NOT retry per D-004 hard rule). 4 = API error (log; surface; do NOT auto-retry on paid actions). Other codes are CLI-specific. For dry_run=true, exit_code is 0 when the command would have been valid (per the agent's pre-flight syntactic check) and conventionally 0 otherwise — dry runs do not actually execute the CLI, so the field is informational.",
+          "type": "integer"
+        },
+        "stdout": {
+          "description": "Captured stdout from the CLI invocation. Empty string for dry runs (no shell process spawned). For successful real runs, this is the JSON the CLI emitted (--output json was passed); Approval/Execution parses it to populate meta_resource_ids.",
+          "type": "string"
+        },
+        "stderr": {
+          "description": "Captured stderr. Empty string when status='ok'. Populated on failed/refused statuses. The if/then invariant below enforces status='ok' implies stderr is empty.",
+          "type": "string"
+        },
+        "meta_resource_ids": {
+          "description": "Meta-side resource IDs the CLI created. Populated for action types that create resources (CREATE_*, LAUNCH_META_CAMPAIGN); empty {} for read-only actions (PULL_META_PERFORMANCE, ANALYTICS_SUMMARY) and for refused actions. The if/then invariant below enforces status='refused_by_guardrail' implies meta_resource_ids is {}.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "campaign_id": {
+              "description": "Meta campaign ID. Populated by LAUNCH_META_CAMPAIGN and CREATE_PAUSED_META_CAMPAIGN.",
+              "type": ["string", "null"]
+            },
+            "ad_set_id": {
+              "description": "Meta ad set ID. Populated by CREATE_META_AD_SET_DRAFT.",
+              "type": ["string", "null"]
+            },
+            "ad_id": {
+              "description": "Meta ad ID. Populated by CREATE_META_AD_DRAFT.",
+              "type": ["string", "null"]
+            },
+            "creative_id": {
+              "description": "Meta creative ID. Populated by CREATE_META_AD_CREATIVE_DRAFT.",
+              "type": ["string", "null"]
+            },
+            "additional_ids": {
+              "description": "Open slot for action types that return multiple IDs (e.g., LAUNCH_META_CAMPAIGN flipping campaign + ad set + ad statuses returns three updated IDs).",
+              "type": "object"
+            }
+          }
+        },
+        "status": {
+          "description": "Outcome of the invocation. 'ok' = exit_code=0 + no stderr + resources created/read as expected. 'failed' = CLI returned non-zero or threw; failure_kind names the failure mode. 'refused_by_guardrail' = D-012 deterministic guardrail refused BEFORE invoking the CLI (naming regex mismatch, hard floor violation, capi_not_green for launch, edit_lockout in learning phase). Refusals never create resources.",
+          "type": "string",
+          "enum": ["ok", "failed", "refused_by_guardrail"]
+        },
+        "failure_kind": {
+          "description": "Required when status in ('failed', 'refused_by_guardrail'). Null when status='ok'. Guardrail-refusal failure_kinds are deterministic ('naming_regex_mismatch', 'hard_floor_violation', 'edit_lockout', 'capi_not_green'); CLI-failure failure_kinds map to exit codes ('auth_error' on exit 3, 'api_error' on exit 4, 'meta_validation_error' for parameter rejections, 'network_error' for connectivity, 'other' for unrecognized). The if/then invariant below enforces the refused-by-guardrail failure_kind set.",
+          "type": ["string", "null"],
+          "enum": [
+            null,
+            "auth_error",
+            "network_error",
+            "api_error",
+            "meta_validation_error",
+            "naming_regex_mismatch",
+            "hard_floor_violation",
+            "edit_lockout",
+            "capi_not_green",
+            "other"
+          ]
+        },
+        "duration_ms": {
+          "description": "Wall-clock duration of the CLI invocation in milliseconds. Null for dry runs and for refused-by-guardrail (guardrail check is sub-millisecond, not tracked).",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "notes": {
+          "description": "Free-form Approval/Execution agent notes (e.g., 'plumbing snapshot at card-emission disagreed with current — surfaced because launchEligible was true at snapshot but capi_green flipped false at CLI time; refused with capi_not_green', 'idempotency key collision — refused; existing row meta_campaign_plan_id=<UUID> serves this request').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "status='ok' invariant: exit_code is 0 AND stderr is empty. A successful CLI invocation must have produced exit 0 with no stderr noise. This is the deterministic floor; the agent additionally checks that stdout parsed cleanly into meta_resource_ids when the action_type creates resources.",
+          "if": {
+            "properties": { "status": { "const": "ok" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "exit_code": { "const": 0 },
+              "stderr": { "const": "" }
+            }
+          }
+        },
+        {
+          "description": "status='refused_by_guardrail' invariant: failure_kind is one of the deterministic guardrail failure modes (naming_regex_mismatch / hard_floor_violation / edit_lockout / capi_not_green) AND meta_resource_ids is the empty object. Refusals never reach the CLI, so no Meta-side resources are created.",
+          "if": {
+            "properties": { "status": { "const": "refused_by_guardrail" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["failure_kind"],
+            "properties": {
+              "failure_kind": {
+                "enum": [
+                  "naming_regex_mismatch",
+                  "hard_floor_violation",
+                  "edit_lockout",
+                  "capi_not_green"
+                ]
+              },
+              "meta_resource_ids": {
+                "type": "object",
+                "properties": {
+                  "campaign_id": { "type": "null" },
+                  "ad_set_id": { "type": "null" },
+                  "ad_id": { "type": "null" },
+                  "creative_id": { "type": "null" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "status='failed' invariant: failure_kind is one of the CLI-failure modes. exit_code is generally non-zero on real runs, but the schema does not constrain its value (the CLI's exit-code surface may include cases where exit_code=0 happens alongside a parse-failure stderr — the agent's status='failed' is the authoritative signal).",
+          "if": {
+            "properties": { "status": { "const": "failed" } },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["failure_kind"],
+            "properties": {
+              "failure_kind": {
+                "enum": [
+                  "auth_error",
+                  "network_error",
+                  "api_error",
+                  "meta_validation_error",
+                  "other"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

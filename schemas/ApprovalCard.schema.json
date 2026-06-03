@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ApprovalCard.schema.json",
+  "title": "ApprovalCard",
+  "description": "Output of the Approval/Execution agent (#6) when constructing the email-approval payload. One ApprovalCard per pending marketing.approval_actions row. Renders into the email body the operator sees + the signed approve/reject/edit URLs. The agent emits this BEFORE the human decision lands; the matching ApprovalDecision schema describes what comes back from the email pipeline. Persisted indirectly via the approval_actions row that the orchestrator inserted alongside this output (the JSON itself is rendered into the email and logged into approval_actions.notes for audit). Conditional invariants encode D-006 (approval_class routing per action_type), D-012 (plumbing_status floor for LAUNCH actions), and D-014 (thresholds_snapshot non-empty for budget-touching actions). See .claude/agents/approval-and-execution.md and 7agentsPlan.md §6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "approvalCard"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this action anchors to (strategic anchor).",
+      "type": "string",
+      "minLength": 1
+    },
+    "approvalCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action_id",
+        "action_type",
+        "approval_class",
+        "budget_direction",
+        "expires_at",
+        "summary",
+        "affected_resources",
+        "thresholds_snapshot",
+        "plumbing_status",
+        "signed_approve_url",
+        "signed_reject_url",
+        "signed_edit_url",
+        "nonce",
+        "hmac_signature"
+      ],
+      "properties": {
+        "action_id": {
+          "description": "UUID of the marketing.approval_actions row this card represents. The signed URLs all carry this ID; the receive_approval_decision Edge Function looks up the row by this ID and verifies the nonce + HMAC before mutating status.",
+          "type": "string",
+          "minLength": 1
+        },
+        "action_type": {
+          "description": "The action this card is asking the operator to approve. Mirrors the CHECK constraint on marketing.approval_actions.action_type.",
+          "type": "string",
+          "enum": [
+            "CREATE_PAUSED_META_CAMPAIGN",
+            "CREATE_META_AD_SET_DRAFT",
+            "CREATE_META_AD_CREATIVE_DRAFT",
+            "CREATE_META_AD_DRAFT",
+            "EDIT_META_AD_DRAFT",
+            "EDIT_META_AD_SET_BUDGET",
+            "DUPLICATE_META_AD",
+            "LAUNCH_META_CAMPAIGN",
+            "PAUSE_META_CAMPAIGN",
+            "PAUSE_META_AD",
+            "EMERGENCY_PAUSE",
+            "PULL_META_PERFORMANCE",
+            "ANALYTICS_SUMMARY"
+          ]
+        },
+        "approval_class": {
+          "description": "D-006 routing. 'build' = paused-resource creation (24h expiry, single approve click). 'launch' = LAUNCH_META_CAMPAIGN (1h expiry, single approve click). 'edit_decrease' = budget decrease / pause (24h, single). 'edit_increase' = budget INCREASE (DOUBLE approval required; operator must click two distinct approve links). Approval/Execution refuses CLI invocation on edit_increase rows where the second decision has not landed yet.",
+          "type": "string",
+          "enum": ["build", "launch", "edit_decrease", "edit_increase"]
+        },
+        "budget_direction": {
+          "description": "Direction of the proposed action. 'increase' on budget up (drives approval_class=edit_increase per D-006). 'decrease' on budget down. 'hold' on a non-budget edit. 'na' on actions that do not affect budget (e.g., PULL_META_PERFORMANCE).",
+          "type": "string",
+          "enum": ["increase", "decrease", "hold", "na"]
+        },
+        "cli_command_preview": {
+          "description": "The would-be `meta ads ...` invocation captured at card-emission time so the email shows what is being approved. NULL only for ANALYTICS_SUMMARY and similar no-CLI action types. Approval/Execution re-mints the canonical command at CLI invocation time as defense in depth — if the re-minted command does not match this preview, that is a contract bug and the agent refuses.",
+          "type": ["string", "null"]
+        },
+        "expires_at": {
+          "description": "ISO-8601 hard expiry on this approval card. 1h from emission for approval_class='launch'; 24h for the other classes. Past expires_at, the receive_approval_decision Edge Function rejects clicks and a sweep job flips status='expired' on the approval_actions row.",
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "description": "Human-readable one-paragraph summary of what the operator is being asked to approve. Renders in the email body. Mentions action_type in plain English, references the campaign name, names the budget if relevant, and explicitly says 'PAUSED' for build approvals and 'will spend money' for launch approvals.",
+          "type": "string",
+          "minLength": 1
+        },
+        "affected_resources": {
+          "description": "Resources this action will create / modify / read. Carries the meta_campaign_plan_id + ads[] from the upstream plan so the email can render copy / link / CTA previews per variant. For LAUNCH actions, the operator sees exactly which ads flip to ACTIVE.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["meta_campaign_plan_id", "ads"],
+          "properties": {
+            "meta_campaign_plan_id": {
+              "description": "UUID into marketing.meta_campaign_plans. Nullable for non-plan-bound actions like ANALYTICS_SUMMARY / PULL_META_PERFORMANCE.",
+              "type": ["string", "null"]
+            },
+            "ads": {
+              "description": "Per-variant ad preview entries the email renders. Empty for read-only actions.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/AdPreview" }
+            }
+          }
+        },
+        "thresholds_snapshot": {
+          "description": "D-014 provenance snapshot of D-012 hard floors at approval-card-emission time. Distinct from upstream meta_campaign_plans.budget_guardrails (which is plan-time, possibly older). This is the snapshot the operator implicitly OKs by clicking approve. CLI-time guardrails re-read CURRENT business_profiles values — if they differ, the agent refuses.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["daily_spend_cap", "max_cpa", "min_roas"],
+          "properties": {
+            "daily_spend_cap": {
+              "description": "USD ceiling on daily spend snapshotted from business_profiles.daily_spend_cap at emission time. Null when business has not set one (CLI-time guardrail still refuses launches under D-017 if other floors fail).",
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "max_cpa": {
+              "description": "USD ceiling on cost-per-acquisition from business_profiles.max_cpa at emission time. Null when business has not set one.",
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "min_roas": {
+              "description": "ROAS floor from business_profiles.min_roas at emission time. Null when business has not set one.",
+              "type": ["number", "null"],
+              "minimum": 0
+            },
+            "naming_pattern_overrides": {
+              "description": "Snapshot of business_profiles.naming_pattern_overrides at emission time. The CLI-time guardrail validates against the CURRENT pattern (which may differ); this snapshot is informational only.",
+              "type": "object"
+            }
+          }
+        },
+        "plumbing_status": {
+          "description": "D-017 defense-in-depth snapshot of the latest marketing.ads_plumbing_reports row. Surfaced in the email so the operator sees plumbing state at decision time. The if/then below enforces that action_type='LAUNCH_META_CAMPAIGN' requires plumbing_status.launchEligible=true at card-emission time. Approval/Execution re-reads the latest plumbing row AGAIN at CLI invocation time as defense in depth.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["buildEligible", "launchEligible", "capi_green"],
+          "properties": {
+            "buildEligible": {
+              "description": "From the latest ads_plumbing_reports.build_eligible. Required true for action_type=CREATE_* actions; informational for LAUNCH/EDIT/PAUSE.",
+              "type": "boolean"
+            },
+            "launchEligible": {
+              "description": "From the latest ads_plumbing_reports.launch_eligible. Required true for action_type=LAUNCH_META_CAMPAIGN (enforced via if/then below). Informational for build actions (paused resources are harmless even when launch is not yet eligible).",
+              "type": "boolean"
+            },
+            "capi_green": {
+              "description": "From the latest ads_plumbing_reports.tracking_readiness.capiStatus == 'green'. D-011 launch gate; CLI-time guardrail refuses LAUNCH with capi_green=false.",
+              "type": "boolean"
+            },
+            "report_id": {
+              "description": "UUID of the ads_plumbing_reports row this snapshot was taken from. Lets the email link back to the full report.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "signed_approve_url": {
+          "description": "HMAC-signed URL the operator clicks to approve. Carries action_id, decision='approved', nonce, expires_at, hmac_signature. The receive_approval_decision Edge Function (Phase 5.4) verifies the signature, checks expiry, refuses if already decided. For approval_class='edit_increase', the operator must click TWO distinct approve links (Approval/Execution emits TWO ApprovalCard objects with distinct nonces) before CLI invocation proceeds.",
+          "type": "string",
+          "minLength": 1
+        },
+        "signed_reject_url": {
+          "description": "HMAC-signed URL the operator clicks to reject. Same shape as approve. Reject flips status='rejected' with decision_reason captured from a follow-up edge function call (or via a small form on the reject landing page).",
+          "type": "string",
+          "minLength": 1
+        },
+        "signed_edit_url": {
+          "description": "HMAC-signed URL the operator clicks to edit BEFORE approving. Lands on a small form (Phase 5.5) where copy/budget/audience can be changed; submitting the form lands as ApprovalDecision with decision='edit' and edited_payload populated.",
+          "type": "string",
+          "minLength": 1
+        },
+        "nonce": {
+          "description": "Per-card random nonce baked into all three signed URLs. The Edge Function refuses any URL whose nonce does not match the approval_actions row — prevents URL replay across cards.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hmac_signature": {
+          "description": "HMAC-SHA256 hex digest over (action_id || decision_intent || nonce || expires_at) using the Edge Function's signing secret. Each of the three signed URLs carries its own variant of this signature (decision_intent differs); this field on the card is the signature on the approve URL specifically.",
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "description": "Free-form Approval/Execution agent notes (e.g., 'plan budget direction classified as increase against prior plan amount of $5/day -> $7.5/day = +50%', 'plumbing snapshot stale by 12 hours — surfaced in email body for operator awareness').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "D-006 + D-012 invariant: action_type='LAUNCH_META_CAMPAIGN' implies approval_class='launch' AND plumbing_status.launchEligible=true. Approval/Execution refuses to emit a LAUNCH card when launchEligible is false — the operator should not be asked to approve a launch the system will then refuse at CLI time. (Build cards may emit even when launchEligible=false because paused-resource creation is harmless.)",
+          "if": {
+            "properties": { "action_type": { "const": "LAUNCH_META_CAMPAIGN" } },
+            "required": ["action_type"]
+          },
+          "then": {
+            "properties": {
+              "approval_class": { "const": "launch" },
+              "plumbing_status": {
+                "properties": {
+                  "launchEligible": { "const": true }
+                },
+                "required": ["launchEligible"]
+              }
+            },
+            "required": ["plumbing_status"]
+          }
+        },
+        {
+          "description": "D-006 budget-direction invariant: action_type='EDIT_META_AD_SET_BUDGET' AND budget_direction='increase' implies approval_class='edit_increase'. Drives the double-approval flow.",
+          "if": {
+            "properties": {
+              "action_type": { "const": "EDIT_META_AD_SET_BUDGET" },
+              "budget_direction": { "const": "increase" }
+            },
+            "required": ["action_type", "budget_direction"]
+          },
+          "then": {
+            "properties": {
+              "approval_class": { "const": "edit_increase" }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "AdPreview": {
+      "description": "Per-variant ad preview entry the email body renders. Carries the columnized copy + the destination link so the operator can visually verify each variant. Sourced from marketing.ad_concepts joined with marketing.meta_campaign_plans.ads[].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adConceptId", "variantId", "primaryText", "headline", "cta", "link"],
+      "properties": {
+        "adConceptId": {
+          "description": "UUID into marketing.ad_concepts. Anchors the per-variant ad-concept row.",
+          "type": "string",
+          "minLength": 1
+        },
+        "variantId": {
+          "description": "Stable TEXT variant id (D-021). Matches marketing.ad_concepts.variant_id.",
+          "type": "string",
+          "minLength": 1
+        },
+        "primaryText": {
+          "description": "Snapshot of primary text at card-emission time. From marketing.ad_concepts.primary_text.",
+          "type": "string"
+        },
+        "headline": {
+          "description": "Snapshot of headline at card-emission time.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Snapshot of link description at card-emission time.",
+          "type": "string"
+        },
+        "cta": {
+          "description": "CTA button label snapshot.",
+          "type": "string"
+        },
+        "link": {
+          "description": "Destination URL with UTM parameters.",
+          "type": "string",
+          "minLength": 1
+        },
+        "creativePreviewUrl": {
+          "description": "URL into Supabase Storage for the rendered creative thumbnail (pre-Producer-phase: null). The email embeds this image.",
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

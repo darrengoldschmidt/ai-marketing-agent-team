@@ -1,0 +1,60 @@
+{
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "creativeBrief": {
+    "creativeStrategy": "Lead with the single-decision framing. Show the actual box. No aspirational lifestyle imagery.",
+    "approvedHookIds": [
+      "00000000-0000-0000-0000-000000000aaa",
+      "00000000-0000-0000-0000-000000000aab"
+    ],
+    "intentFilterIds": [
+      "00000000-0000-0000-0000-000000000bbb"
+    ],
+    "variantPlan": [
+      {
+        "variantId": "v01_single_decision",
+        "hookId": "00000000-0000-0000-0000-000000000aaa",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "format": "static_image",
+        "aspectRatios": ["1:1", "4:5"],
+        "copy": {
+          "primaryText": "Eat lunch at your desk four or more days a week? One Sunday decision, five weekday lunches. Start the trial week and skip the morning lunch decision for a month.",
+          "headline": "One Sunday. Five lunches.",
+          "cta": "Start trial week"
+        },
+        "visualSpec": {
+          "imageOrVideoDescription": "Top-down photograph of an open box with five labeled lunch containers visible, on a plain table.",
+          "designNotes": "Natural light, no lifestyle props, minimal overlay text.",
+          "avoid": ["Lifestyle stock photography", "Aspirational health claims"]
+        }
+      },
+      {
+        "variantId": "v02_cost_framing",
+        "hookId": "00000000-0000-0000-0000-000000000aab",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "format": "static_image",
+        "aspectRatios": ["1:1", "4:5"],
+        "copy": {
+          "primaryText": "Five weekday lunches in one Sunday box. Per-meal cost lower than the typical takeout ticket in your zip. Trial week available.",
+          "headline": "Five lunches, one box, every Sunday.",
+          "cta": "Start trial week"
+        },
+        "visualSpec": {
+          "imageOrVideoDescription": "Side-view photograph of a single packed container next to a closed box, on a plain table.",
+          "designNotes": "Natural light, plain background.",
+          "avoid": ["Lifestyle stock photography", "Per-meal-cost claims without a specific dollar amount"]
+        }
+      }
+    ],
+    "backendRouting": {
+      "image": "flux2_pro",
+      "video": "",
+      "voiceover": ""
+    },
+    "complianceNotes": [],
+    "brandNotes": {},
+    "matrixTestId": null,
+    "status": "draft"
+  },
+  "nextAgentsToRun": []
+}

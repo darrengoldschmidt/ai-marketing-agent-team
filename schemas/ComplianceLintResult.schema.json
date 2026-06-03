@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ComplianceLintResult.schema.json",
+  "title": "ComplianceLintResult",
+  "description": "Output of the deterministic compliance lint pass (D-015, D-020). One row per lint invocation — may be tied to an asset (asset_id set), a concept (concept_id set), a hook (variant_id set on a hook-level lint), or a brief-level lint (brief_id set). Persisted to marketing.compliance_lint_results. The lint runs deterministically over rule packs (see lib/compliance_lint/lint.py); this schema is the contract for the JSON the Review agent + executor consume. The Review agent (#5) MUST NOT mutate or re-rank lint output — it consumes lint as a hard input and aggregates failed_rules into its ReviewReport.findings. lint_input_text_hash is the sha256 of the exact text that was linted; it lets downstream consumers detect drift between the linted snapshot and the current ad copy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "complianceLintResult"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this lint result is anchored to (strategic anchor — every lint result lives under a campaign).",
+      "type": "string",
+      "minLength": 1
+    },
+    "brief_id": {
+      "description": "UUID of the marketing.creative_briefs row when the lint targets a creative-brief-level artifact. Nullable: hook-level and asset-level lints may not have a creative brief in scope.",
+      "type": ["string", "null"]
+    },
+    "variant_id": {
+      "description": "Stable TEXT variant id (D-021). Non-null when the lint targets a specific variant's copy/asset. Null for brief-level or hook-level lints that are not variant-scoped.",
+      "type": ["string", "null"]
+    },
+    "asset_id": {
+      "description": "UUID into marketing.produced_assets. Non-null when the lint targets a specific produced asset's text (overlay text, voiceover script, etc.). Null for copy-only lints.",
+      "type": ["string", "null"]
+    },
+    "concept_id": {
+      "description": "UUID into marketing.ad_concepts. Non-null when the lint targets a specific ad concept's primary_text / headline / description snapshot. Null for asset-level or hook-level lints.",
+      "type": ["string", "null"]
+    },
+    "complianceLintResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "rule_pack_version",
+        "failed_rules",
+        "warnings",
+        "lint_input_text_hash"
+      ],
+      "properties": {
+        "passed": {
+          "description": "True when no rule with severity='block' fired. Warnings do not flip passed to false. The Review agent treats passed=false as a hard signal — its ReviewReport.result must be 'rejected' or 'needs_revision' in that case (enforced by the Review agent prompt, not by this schema).",
+          "type": "boolean"
+        },
+        "rule_pack_version": {
+          "description": "Semver-ish version string of the rule pack bundle used (e.g., '1.4.0', '2026.05.0'). The executor records this for reproducibility — if a lint fails and the rule pack later changes, the recorded version explains why the same text might lint differently today.",
+          "type": "string",
+          "minLength": 1
+        },
+        "failed_rules": {
+          "description": "Rules that fired. Each entry carries severity ('block' or 'warn'). Per the if/then below, passed=true implies no entry has severity='block'. When passed=false, the agent contract requires at least one severity='block' entry — the schema floor only enforces failed_rules.minItems: 1 in that branch (the array-position semantics of 'index 0 carries the blocker' are not expressible in the supported keyword subset).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/FailedRule" }
+        },
+        "warnings": {
+          "description": "Rule-pack warnings — informational hits that did NOT fire as failures. Distinct from failed_rules with severity='warn' (those are warn-severity failures the rule pack chose to surface as 'fired but non-blocking'). Warnings here are pre-failure heuristics surfaced for human attention.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Warning" }
+        },
+        "lint_input_text_hash": {
+          "description": "Sha256 hex digest of the exact text that was linted. Lets downstream consumers detect drift between the linted snapshot and current copy. Lowercase hex, 64 chars.",
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "notes": {
+          "description": "Free-form notes from the lint executor (e.g., 'rule pack truncated text at 4000 chars before regex pass', 'no business-specific forbidden_claims rules defined').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "passed=true implies no failed_rules entry has severity='block'. Encoded by restricting each failed_rules item's severity enum to ['warn'] under the then-branch. The symmetric passed=false invariant (at least one severity='block' must be present) is enforced as failed_rules.minItems: 1 only — the schema cannot enforce array-position or contains-with-minContains semantics within the supported keyword subset (no contains/not/prefixItems). The Review agent prompt + the lint executor enforce the tighter rule that index 0 carries the blocker; this schema is the floor.",
+          "if": {
+            "properties": { "passed": { "const": true } },
+            "required": ["passed"]
+          },
+          "then": {
+            "properties": {
+              "failed_rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "severity": { "enum": ["warn"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "passed=false implies failed_rules has at least one entry. The agent contract additionally requires that at least one such entry has severity='block', but that invariant requires `contains` + `minContains` (unsupported here) — the executor enforces it.",
+          "if": {
+            "properties": { "passed": { "const": false } },
+            "required": ["passed"]
+          },
+          "then": {
+            "properties": {
+              "failed_rules": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "FailedRule": {
+      "description": "A rule that fired during the lint pass. Mirrors the FailedRule output of lib/compliance_lint/lint.py.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "pack_id", "matched_text", "severity", "suggested_fix"],
+      "properties": {
+        "rule_id": {
+          "description": "Stable rule identifier within the pack, e.g., 'medical_claims.cure'. D-051 learned blocks use the synthetic id shape 'learned_block_<surface>_<block_id_prefix>' (e.g., 'learned_block_meta_review_aaaaaaaa') under the synthetic pack 'learned_blocks_d051' with rule_pack_version='dynamic' — these accumulate per-business in marketing.prompt_blocks rather than from a static rule_packs JSON file. Per-business dynamic forbidden-claims rules use 'fbd_dyn_NNN' under 'forbidden_phrases'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pack_id": {
+          "description": "Rule pack identifier, e.g., 'medical_claims', 'hype_language', 'business_forbidden_claims'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "matched_text": {
+          "description": "The exact text fragment in the linted input that triggered the rule.",
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "description": "block = launch-blocking; warn = surfaced but does NOT flip passed to false.",
+          "type": "string",
+          "enum": ["block", "warn"]
+        },
+        "suggested_fix": {
+          "description": "Rule-pack-provided remediation hint. May be empty string when the rule pack does not provide one (the executor surfaces it verbatim — no LLM rewriting at lint time per D-015).",
+          "type": "string"
+        }
+      }
+    },
+    "Warning": {
+      "description": "Pre-failure heuristic surfaced for human attention. No severity field — warnings are warn-only by definition.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "pack_id", "matched_text", "suggested_fix"],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pack_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "matched_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "suggested_fix": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

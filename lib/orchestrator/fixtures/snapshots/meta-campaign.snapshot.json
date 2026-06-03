@@ -1,0 +1,113 @@
+{
+  "brief_id": "00000000-0000-0000-0000-000000000ccc",
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "metaCampaignPlan": {
+    "adSets": [
+      {
+        "attributionWindow": "7d_click_1d_view",
+        "bidAmountCents": 4500,
+        "billingEvent": "IMPRESSIONS",
+        "dailyBudgetCents": null,
+        "lifetimeBudgetCents": null,
+        "name": "TB999|leads|mealprep|trial|adset01",
+        "optimizationEvent": "Lead",
+        "placements": {
+          "automatic": true
+        },
+        "scheduledEnd": null,
+        "scheduledStart": null,
+        "targeting": {
+          "age_max": 55,
+          "age_min": 25,
+          "geo_locations": {
+            "countries": [
+              "US"
+            ]
+          }
+        }
+      }
+    ],
+    "ads": [
+      {
+        "adConceptId": "00000000-0000-0000-0000-00000000c001",
+        "adName": "TB999|leads|mealprep|trial|adset01|v01_single_decision",
+        "adSetIndex": 0,
+        "creative": {
+          "creativeId": null,
+          "description": "Trial week available.",
+          "headline": "One Sunday. Five lunches.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v01_single_decision",
+          "primaryText": "Eat lunch at your desk four or more days a week? One Sunday decision, five weekday lunches. Start the trial week and skip the morning lunch decision for a month.",
+          "producedAssetRefs": []
+        },
+        "ctaType": "SIGN_UP",
+        "hookId": "00000000-0000-0000-0000-000000000aaa",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "matrixCoords": null,
+        "trackingSpecs": {
+          "action.type": "offsite_conversion",
+          "fb_pixel": [
+            "pixel_placeholder"
+          ]
+        },
+        "variantId": "v01_single_decision"
+      },
+      {
+        "adConceptId": "00000000-0000-0000-0000-00000000c002",
+        "adName": "TB999|leads|mealprep|trial|adset01|v02_cost_framing",
+        "adSetIndex": 0,
+        "creative": {
+          "creativeId": null,
+          "description": "Trial week available.",
+          "headline": "Five lunches, one box, every Sunday.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v02_cost_framing",
+          "primaryText": "Five weekday lunches in one Sunday box. Per-meal cost lower than the typical takeout ticket in your zip. Trial week available.",
+          "producedAssetRefs": []
+        },
+        "ctaType": "SIGN_UP",
+        "hookId": "00000000-0000-0000-0000-000000000aab",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "matrixCoords": null,
+        "trackingSpecs": {
+          "action.type": "offsite_conversion",
+          "fb_pixel": [
+            "pixel_placeholder"
+          ]
+        },
+        "variantId": "v02_cost_framing"
+      }
+    ],
+    "budgetGuardrails": {
+      "dailySpendCap": 30.0,
+      "maxCpa": 45.0,
+      "minRoas": null,
+      "namingPatternOverrides": {
+        "business_code": "TB999"
+      }
+    },
+    "campaign": {
+      "bidStrategy": "COST_CAP",
+      "budgetMode": "daily",
+      "dailyBudgetCents": 2500,
+      "endTime": null,
+      "lifetimeBudgetCents": null,
+      "name": "TB999|leads|mealprep|trial|v01",
+      "objective": "OUTCOME_LEADS",
+      "specialAdCategory": "NONE",
+      "startTime": "2026-05-15T00:00:00Z"
+    },
+    "idempotencyKey": null,
+    "notes": "Single ad set, two variants at $25/day daily budget. Bid strategy COST_CAP because businessProfile.max_cpa=45 is non-null; bidAmountCents set to 4500 cents to match. specialAdCategory NONE \u2014 meal-prep subscription does not touch sensitive categories. budgetGuardrails snapshot captures D-014 provenance.",
+    "status": "planned",
+    "tracking": {
+      "attributionSetting": "7d_click_1d_view",
+      "capiDatasetId": "dataset_placeholder",
+      "conversionEvent": "Lead",
+      "pixelId": "pixel_placeholder"
+    }
+  },
+  "nextAgentsToRun": [
+    "review"
+  ]
+}

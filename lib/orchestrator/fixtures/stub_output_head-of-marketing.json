@@ -1,0 +1,40 @@
+{
+  "business_id": "test_business_999",
+  "campaignBrief": {
+    "campaignName": "Meal Prep Trial Week",
+    "campaignGoal": "Generate weekly-subscription trial signups from working adults in commuter cities.",
+    "primaryObjective": "Lead generation (paid trial-week signups via landing page form).",
+    "funnelType": "Meta ad -> landing page -> trial-week checkout -> Sunday delivery -> retention email sequence",
+    "offerToPromote": "First weekly box at trial price; subsequent weeks at $65 standard rate. Cancel anytime before the Friday cutoff.",
+    "targetAudienceSummary": "Working adults in commuter cities who eat lunch at their desk on weekdays and currently rely on takeout / sandwich shops.",
+    "mainPainPoint": "Lunch decisions every weekday morning, mediocre takeout, $14-$18 average ticket.",
+    "mainDesire": "One Sunday decision that covers five weekday lunches at a predictable per-meal cost.",
+    "primaryAngle": "One Sunday box, five weekday lunches. No daily decision.",
+    "secondaryAngles": [
+      "Per-meal cost lower than the typical takeout ticket.",
+      "Cook-then-chilled portions hold for the workweek."
+    ],
+    "recommendedMetaObjective": "OUTCOME_LEADS for the form-based trial flow.",
+    "recommendedBudgetRange": "$20-$30/day",
+    "recommendedTestDuration": "10 days",
+    "successMetrics": [
+      "Cost per trial-week signup",
+      "Landing page form completion rate",
+      "Sunday delivery zip coverage rate"
+    ],
+    "requiredAssets": [
+      "Landing page with delivery-zip check",
+      "Two static-image ad variants",
+      "One short-form video variant"
+    ],
+    "knownRisks": [
+      "Aspirational health claims off-brand per businessProfile.brand_voice.dont",
+      "Sunday delivery window narrow for some commuter zips"
+    ],
+    "missingInformation": [
+      "Operator has not specified Sunday delivery cutoff time"
+    ],
+    "includeMarketControl": true,
+    "nextAgentsToRun": ["ads-plumbing", "research-and-positioning"]
+  }
+}

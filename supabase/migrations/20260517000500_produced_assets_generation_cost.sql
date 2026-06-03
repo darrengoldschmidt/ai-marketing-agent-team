@@ -1,0 +1,77 @@
+-- produced_assets_generation_cost — D-064 per-asset generation cost capture.
+-- ALTERs marketing.produced_assets to add a single NUMERIC column tracking
+-- the USD cost of the render itself (separate from Meta ad spend tracked in
+-- performance_reports). Producer writes the value at INSERT time from the
+-- provider adapter's response (each backend exposes per-call cost via API).
+--
+-- Applied via Supabase MCP on the date this migration file is committed.
+-- Append-only convention: never edits an applied migration.
+--
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Why a per-asset column (not a derived aggregate)
+-- ─────────────────────────────────────────────────────────────────────────────
+-- The CostAccumulator in lib/asset_gen/produce.py already tracks per-cycle
+-- spend in memory — that covers per-run cost capping. But once D-056's
+-- always-on cadence ships and ~30-200 assets render per week per business,
+-- the operator needs durable per-asset cost so:
+--
+--   1. The generation_ledger_v (D-054) can surface "total cost this week"
+--      without re-querying provider APIs.
+--   2. Analytics' Summary report (#7) can compute true blended cost
+--      (Meta spend + generation cost) per cycle — neither alone tells the
+--      full picture once batch_produce ships and a $4-5/week generation
+--      bill compounds at $5/day Meta budgets.
+--   3. D-052 winner promotion can factor cost-per-winning-impression —
+--      cheap-but-effective skills are objectively better capital than
+--      expensive-and-effective ones. Without per-asset cost, the
+--      ranking is partial.
+--
+-- The CostAccumulator stays as the per-cycle guardrail; this column is the
+-- DURABLE record per asset.
+--
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Semantics
+-- ─────────────────────────────────────────────────────────────────────────────
+-- - NUMERIC (not DECIMAL fixed-scale) so values like 0.04 / 0.50 / 0.005
+--   round-trip cleanly. Replicate Flux 2 Pro costs $0.04 per 1MP image;
+--   fal Veo 3.1 Fast charges $0.10-$0.15/sec; ElevenLabs charges $0.12 per
+--   1k chars. NUMERIC handles all without precision loss.
+-- - DEFAULT 0 so pre-D-064 rows + Producer code paths that omit the field
+--   continue to validate. The CHECK constraint requires non-negative.
+-- - The value reflects the provider's UNIT cost charged. A regenerated
+--   asset (regeneration_count > 0) gets the LATEST attempt's cost recorded
+--   here — prior failed-then-retried attempts are not summed (they live as
+--   separate rows under attempt history if the orchestrator chooses to
+--   persist them; for V1 the column captures the successful render's cost).
+-- - Currency is USD throughout — provider responses are already in USD.
+--
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Backfill posture
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Pre-D-064 produced_assets rows (28 rows for samplebrand as of
+-- 2026-05-17) get generation_cost_usd=0 via the DEFAULT. The Producer's
+-- `notes` JSONB column already carries `cost_usd=0.04` text on those rows —
+-- a future backfill script can parse and populate from notes, but V1 does
+-- NOT auto-backfill (defaulting to 0 is honest until a deliberate parse
+-- pass lands). Analytics' Summary report explicitly excludes
+-- generation_cost_usd=0 rows from the cost rollup until backfill completes.
+--
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Decisions referenced
+-- ─────────────────────────────────────────────────────────────────────────────
+--   D-064 — this migration.
+--   D-007 — locked model stack (Flux 2 Pro / Seedream / Veo / ElevenLabs);
+--           per-asset cost varies by backend and is captured here.
+--   D-019 — Producer/Director split; the Producer writes this column.
+--   D-022 — schema namespacing.
+--   D-024 — reproducibility (no client-specific pricing — provider rates only).
+--   D-052 — winner promotion threshold; future cost-per-winning-impression
+--           consumes this column.
+--   D-054 — generation ledger view; updated to expose this column.
+
+ALTER TABLE marketing.produced_assets
+    ADD COLUMN generation_cost_usd NUMERIC NOT NULL DEFAULT 0
+        CHECK (generation_cost_usd >= 0);
+
+COMMENT ON COLUMN marketing.produced_assets.generation_cost_usd IS
+'D-064 — per-render USD cost charged by the generation backend (Replicate Flux 2 Pro = $0.04/1MP image, fal Veo 3.1 Fast = $0.10-$0.15/sec, ElevenLabs Multilingual v2 = $0.12 per 1k chars, Higgsfield Marketing Studio = per-credit). Written by the Producer at INSERT time from the provider adapter''s response (replicate.cost_for_backend / fal cost field / etc.). Distinct from Meta ad spend (performance_reports.per_ad_metrics). Pre-D-064 rows default to 0 — Analytics Summary report excludes 0 rows from cost rollup until manual backfill from produced_assets.notes lands. The CostAccumulator in lib/asset_gen/produce.py stays as the per-cycle guardrail; this column is the durable per-asset record.';

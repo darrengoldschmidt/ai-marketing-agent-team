@@ -1,0 +1,36 @@
+{
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "nextAgentsToRun": [
+    "approval-and-execution"
+  ],
+  "reviewReport": {
+    "compliance_lint_result_ids": [
+      "00000000-0000-0000-0000-00000000e001",
+      "00000000-0000-0000-0000-00000000e002"
+    ],
+    "findings": [],
+    "meta_campaign_plan_id": "00000000-0000-0000-0000-00000000d999",
+    "mode": "pre_launch",
+    "notes": "pre_launch review on the test_business_999 meal-prep fixture chain. Two compliance_lint_result_ids stubbed (one per variant). No matrix test in play.",
+    "performance_report_id": null,
+    "rationale": "Both variants (v01_single_decision, v02_cost_framing) passed the per-variant compliance_lint runs with zero blockers and zero warnings. Copy stays inside the approved-claim envelope: v01 leans on the single-decision framing without making health or savings claims, and v02 keeps the per-meal-cost reference relative ('lower than the typical takeout ticket') rather than asserting a specific dollar amount the rule_pack would flag. Tracking specs reference the placeholder pixel_placeholder consistent with the upstream meta_campaign_plan and the businessProfile's pixel posture; no missing dedup keys surfaced. CTA SIGN_UP aligns with the campaign objective OUTCOME_LEADS. Budget guardrails (dailySpendCap=$30, maxCpa=$45) carry forward from the plan; nothing in this review touches those floors. Verdict: ready for human Approval; downstream agent is approval-and-execution.",
+    "result": "approved",
+    "status": "draft",
+    "telemetry": {
+      "brief_id": "00000000-0000-0000-0000-000000000ccc",
+      "hook_ids": [
+        "00000000-0000-0000-0000-000000000aaa",
+        "00000000-0000-0000-0000-000000000aab"
+      ],
+      "intent_filter_ids": [
+        "00000000-0000-0000-0000-000000000bbb"
+      ],
+      "matrix_test_id": null,
+      "variant_ids": [
+        "v01_single_decision",
+        "v02_cost_framing"
+      ]
+    }
+  }
+}

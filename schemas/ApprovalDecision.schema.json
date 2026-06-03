@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ApprovalDecision.schema.json",
+  "title": "ApprovalDecision",
+  "description": "Output of the receive_approval_decision Edge Function (Phase 5.4). One ApprovalDecision per click an operator makes on a signed approve/reject/edit URL. The Approval/Execution agent (#6) consumes this to drive the CLI invocation. For approval_class='edit_increase', TWO ApprovalDecisions are required (one per distinct approve URL/nonce); the second decision's lifetime is tracked in the secondary block. The Edge Function emits this JSON; Approval/Execution stores the relevant fields on the marketing.approval_actions row (decided_at, decision_reason, secondary_decided_at, status). See .claude/agents/approval-and-execution.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "action_id", "approvalDecision"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025). Echoed from the corresponding ApprovalCard.",
+      "type": "string",
+      "minLength": 1
+    },
+    "action_id": {
+      "description": "UUID of the marketing.approval_actions row this decision applies to. Echoed from the corresponding ApprovalCard.",
+      "type": "string",
+      "minLength": 1
+    },
+    "approvalDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "decided_at", "approval_class"],
+      "properties": {
+        "decision": {
+          "description": "What the operator chose. 'approved' = green-light; the agent proceeds (subject to secondary for edit_increase). 'rejected' = halt; the action will not execute. 'edit' = the operator submitted the Edit form (Phase 5.5) with modified copy/budget/audience; edited_payload carries the changes and the agent re-emits a fresh ApprovalCard.",
+          "type": "string",
+          "enum": ["approved", "rejected", "edit"]
+        },
+        "decided_at": {
+          "description": "ISO-8601 timestamp when the click landed. The Edge Function refuses clicks past expires_at.",
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_reason": {
+          "description": "Optional free-form reason. Populated on decision='rejected' via the small form on the reject landing page. Null on decision='approved' (operator did not need to explain).",
+          "type": ["string", "null"]
+        },
+        "approval_class": {
+          "description": "Echoed from the originating ApprovalCard. Drives whether the secondary block is required (only for 'edit_increase'). The if/then below enforces secondary.required=true when approval_class='edit_increase' AND decision='approved'.",
+          "type": "string",
+          "enum": ["build", "launch", "edit_decrease", "edit_increase"]
+        },
+        "edited_payload": {
+          "description": "Operator-submitted overrides from the Edit page (Phase 5.5). Shape mirrors the editable subset of the upstream meta_campaign_plan + ad_concept copy. The if/then below requires this field when decision='edit'. Null/absent otherwise.",
+          "type": ["object", "null"],
+          "additionalProperties": true
+        },
+        "secondary": {
+          "description": "Double-approval landing for approval_class='edit_increase'. Required when decision='approved' AND approval_class='edit_increase' (enforced via if/then). decided_at on the secondary is the second distinct approve click; decided_by may be null when the operator identity is not tracked. For all other (decision, approval_class) combinations, secondary.required=false and the other fields may be null.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["required"],
+          "properties": {
+            "required": {
+              "description": "True when a second approve click is required before CLI invocation. Always true for approval_class='edit_increase' under decision='approved'; false otherwise.",
+              "type": "boolean"
+            },
+            "decided_at": {
+              "description": "ISO-8601 timestamp of the second approve click. Null until the second click lands.",
+              "type": ["string", "null"]
+            },
+            "decided_by": {
+              "description": "Operator identifier for the second click. Null when identity tracking is not enabled.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "nonce": {
+          "description": "The nonce baked into the signed URL the operator clicked. Echoed so Approval/Execution can verify the round-trip and refuse replays (the Edge Function already verified the HMAC; this is defense in depth on the consumer side).",
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "description": "Free-form notes from the Edge Function (e.g., 'click landed 11 minutes before expiry; HMAC verified; primary approval').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "decision='edit' invariant: the operator submitted the Edit form, so edited_payload must be populated. The Approval/Execution agent re-emits a fresh ApprovalCard from edited_payload and waits for a NEW decision against the new action_id.",
+          "if": {
+            "properties": { "decision": { "const": "edit" } },
+            "required": ["decision"]
+          },
+          "then": {
+            "required": ["edited_payload"],
+            "properties": {
+              "edited_payload": { "type": "object" }
+            }
+          }
+        },
+        {
+          "description": "D-006 double-approval invariant: decision='approved' AND approval_class='edit_increase' implies secondary.required=true. Approval/Execution refuses CLI invocation on edit_increase rows where secondary.decided_at is null.",
+          "if": {
+            "properties": {
+              "decision": { "const": "approved" },
+              "approval_class": { "const": "edit_increase" }
+            },
+            "required": ["decision", "approval_class"]
+          },
+          "then": {
+            "required": ["secondary"],
+            "properties": {
+              "secondary": {
+                "properties": {
+                  "required": { "const": true }
+                },
+                "required": ["required"]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

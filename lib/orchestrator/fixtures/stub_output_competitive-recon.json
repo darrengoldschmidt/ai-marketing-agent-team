@@ -1,0 +1,99 @@
+{
+  "business_id": "test_business_999",
+  "cycle_id": "20260601-snapshot-fixture",
+  "window_end": "2026-06-01T12:00:00+00:00",
+  "n_extractions": 2,
+  "n_ads_with_vision_input": 2,
+  "competitiveRecon": {
+    "hook_patterns": [
+      {
+        "hook_pattern": "convenience_no_decisions",
+        "prevalence": 1.0,
+        "sample_size": 2,
+        "avg_longevity_days": 92.0,
+        "example_ad_archive_ids": ["fixture_ad_001", "fixture_ad_002"],
+        "example_hook_texts": [
+          "Skip the daily lunch decision",
+          "Five lunches dropped at your door every Sunday"
+        ]
+      }
+    ],
+    "meta_angles": [
+      {
+        "meta_angle": "pattern_interrupt",
+        "prevalence": 1.0,
+        "sample_size": 2,
+        "avg_longevity_days": 92.0
+      }
+    ],
+    "visual_styles": [
+      {
+        "style_preset": "typographic_poster",
+        "prevalence": 0.5,
+        "sample_size": 1,
+        "avg_longevity_days": 138.0,
+        "example_ad_archive_ids": ["fixture_ad_001"]
+      },
+      {
+        "style_preset": "editorial_documentary",
+        "prevalence": 0.5,
+        "sample_size": 1,
+        "avg_longevity_days": 92.0,
+        "example_ad_archive_ids": ["fixture_ad_002"]
+      }
+    ],
+    "offer_types": [
+      {
+        "offer_type": "direct_purchase",
+        "prevalence": 1.0,
+        "sample_size": 2,
+        "avg_longevity_days": 115.0,
+        "example_ad_archive_ids": ["fixture_ad_001", "fixture_ad_002"]
+      }
+    ],
+    "longevity_buckets": [
+      {
+        "bucket": "90_to_365d",
+        "prevalence": 1.0,
+        "sample_size": 2
+      }
+    ],
+    "anti_patterns_to_avoid": [
+      {
+        "anti_pattern": "macro_obsessed_fitness_framing",
+        "frequency": 2,
+        "sample_size": 2,
+        "example_ad_archive_ids": ["fixture_ad_001", "fixture_ad_002"]
+      }
+    ],
+    "white_space": [
+      {
+        "axis": "visual",
+        "claim": "pov_native",
+        "rationale": "Style preset 'pov_native' has prevalence 0.00% across the corpus while typographic_poster + editorial_documentary share the corpus. Open lane for variants using pov_native.",
+        "supporting_evidence": [
+          "prevalence=0.00% (n=2)",
+          "top style='typographic_poster' at 50.00%"
+        ]
+      },
+      {
+        "axis": "offer",
+        "claim": "trial_signup",
+        "rationale": "Offer type 'trial_signup' has prevalence 0.00% while 'direct_purchase' dominates at 100%. Under-served funnel pattern.",
+        "supporting_evidence": [
+          "prevalence=0.00% (n=2)",
+          "top offer='direct_purchase' at 100.00%"
+        ]
+      },
+      {
+        "axis": "audience",
+        "claim": "business_profile_target_audience",
+        "rationale": "Business profile target is desk-lunch working professionals — recon shows category is dominated by convenience-positioned competitors, validating positioning.",
+        "supporting_evidence": [
+          "target_audience(business_profile)='desk-lunch working professionals'"
+        ]
+      }
+    ],
+    "notes": "low_sample n=2 — fixture-only signal; downstream should read as directional, not decisive."
+  }
+}

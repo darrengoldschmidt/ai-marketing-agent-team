@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ResearchAndPositioning.schema.json",
+  "title": "ResearchAndPositioning",
+  "description": "Output of the Research and Positioning agent (#2, D-018). Three internal phases (Audience Excavation, Hook Engineering, Intent Filter Design) plus flat positioning fields. The orchestrator persists hooks as marketing.hook_libraries rows, filters as marketing.intent_filters rows, and the wrapping object (with ID references only) as one marketing.research_and_positioning row keyed UNIQUE on campaign_brief_id. Agent-generated string IDs (hookId='hook-001', intentFilterId='intent-001', vocId='voc-001') are remapped to row UUIDs by the orchestrator. See .claude/agents/research-and-positioning.md and 7agentsPlan.md §2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "researchAndPositioning"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this research is for. UNIQUE per campaign_brief in the persistence layer.",
+      "type": "string",
+      "minLength": 1
+    },
+    "researchAndPositioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audienceExcavation",
+        "hookEngineering",
+        "intentFilterDesign",
+        "positioningStatement",
+        "mainPromise",
+        "supportingProofPoints",
+        "messagePillars",
+        "anglesToTest",
+        "anglesToAvoid",
+        "recommendedCTA",
+        "notesForCopywriter"
+      ],
+      "properties": {
+        "audienceExcavation": { "$ref": "#/$defs/AudienceExcavation" },
+        "hookEngineering": { "$ref": "#/$defs/HookEngineering" },
+        "intentFilterDesign": { "$ref": "#/$defs/IntentFilterDesign" },
+        "positioningStatement": { "type": "string", "minLength": 1 },
+        "mainPromise": { "type": "string", "minLength": 1 },
+        "supportingProofPoints": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "messagePillars": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "anglesToTest": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "anglesToAvoid": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "recommendedCTA": { "type": "string", "minLength": 1 },
+        "notesForCopywriter": { "type": "string" }
+      }
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['creative-and-copy'].",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "AudienceExcavation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "customerSegments",
+        "antiCustomerProfile",
+        "voiceOfCustomerQuotes",
+        "painPoints",
+        "desires",
+        "objections",
+        "buyingTriggers",
+        "wrongFitClickRisks",
+        "emotionalDrivers",
+        "practicalDrivers",
+        "customerLanguage",
+        "assumptions"
+      ],
+      "properties": {
+        "customerSegments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["segmentName", "description"],
+            "properties": {
+              "segmentName": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "size": { "type": "string" }
+            }
+          }
+        },
+        "antiCustomerProfile": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "disqualifyingTraits", "reasoning"],
+          "properties": {
+            "description": { "type": "string", "minLength": 1, "description": "D-013 mandate: anti-customer profile must be developed, not 'everyone else'." },
+            "disqualifyingTraits": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "reasoning": { "type": "string", "minLength": 1 }
+          }
+        },
+        "voiceOfCustomerQuotes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VoiceOfCustomerQuote" }
+        },
+        "painPoints": { "type": "array", "items": { "type": "string" } },
+        "desires": { "type": "array", "items": { "type": "string" } },
+        "objections": { "type": "array", "items": { "type": "string" } },
+        "buyingTriggers": { "type": "array", "items": { "type": "string" } },
+        "wrongFitClickRisks": { "type": "array", "items": { "type": "string" } },
+        "emotionalDrivers": { "type": "array", "items": { "type": "string" } },
+        "practicalDrivers": { "type": "array", "items": { "type": "string" } },
+        "customerLanguage": { "type": "array", "items": { "type": "string" } },
+        "assumptions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "VoiceOfCustomerQuote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vocId", "text", "is_assumption"],
+      "properties": {
+        "vocId": {
+          "description": "Agent-generated opaque token (e.g., 'voc-001'). The orchestrator may remap to a row UUID when VOC quotes are eventually persisted in their own table.",
+          "type": "string",
+          "minLength": 1
+        },
+        "text": { "type": "string", "minLength": 1 },
+        "source_url_or_file": {
+          "description": "Source for non-assumption quotes. 'operator_personal_knowledge_YYYY-MM-DD' acceptable for solo operators per D-018.",
+          "type": ["string", "null"]
+        },
+        "is_assumption": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "description": "If is_assumption=false, source_url_or_file must be a non-empty string.",
+          "if": { "properties": { "is_assumption": { "const": false } } },
+          "then": {
+            "properties": { "source_url_or_file": { "type": "string", "minLength": 1 } },
+            "required": ["source_url_or_file"]
+          }
+        }
+      ]
+    },
+    "HookEngineering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hookLibrary"],
+      "properties": {
+        "hookLibrary": {
+          "type": "array",
+          "minItems": 3,
+          "description": "Minimum 3 hooks per D-018. Each hook becomes one row in marketing.hook_libraries when persisted.",
+          "items": { "$ref": "#/$defs/Hook" }
+        },
+        "hookAngles": { "type": "array", "items": { "type": "string" } },
+        "hooksToAvoid": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Hook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hookId",
+        "hookText",
+        "awarenessStage",
+        "sourceVOCIds",
+        "specificityScore",
+        "aiTellsRisk",
+        "complianceRisk",
+        "targetingSignalDensity"
+      ],
+      "properties": {
+        "hookId": {
+          "description": "Agent-generated token (e.g., 'hook-001'). Orchestrator remaps to UUID when inserting into marketing.hook_libraries.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hookText": { "type": "string", "minLength": 1 },
+        "awarenessStage": {
+          "type": "string",
+          "enum": ["unaware", "problem_aware", "solution_aware", "product_aware", "most_aware"]
+        },
+        "sourceVOCIds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "VOC quote IDs (vocId values) this hook is drawn from. Empty implies assumption-based; assumption flag must be set in audienceExcavation."
+        },
+        "specificityScore": {
+          "description": "Caples-style specificity 1–10. Higher = more concrete.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "aiTellsRisk": { "type": "string", "enum": ["low", "medium", "high"] },
+        "complianceRisk": { "type": "string", "enum": ["low", "medium", "high"] },
+        "targetingSignalDensity": {
+          "description": "0–3 score: how many targeting signals the hook itself carries. Used under SAC / broad targeting.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "differentiationAxis": {
+          "description": "Session C extension. When competitiveRecon is present in the agent's inputs, names what makes this hook white-space relative to the recon. Short snake_case tag — e.g., 'calm_voice_vs_aggressive_market', 'individual_audience_vs_athletic_market', 'no_outcome_promise_vs_market_norm'. Null when no recon was available at generation time.",
+          "type": ["string", "null"]
+        },
+        "reconBasis": {
+          "description": "Session C extension. One-sentence prose grounding this hook in specific recon rows — e.g., 'competitiveRecon.hook_patterns shows discount_offer at 64.5% prevalence; this hook leans into the under-claimed diagnostic_offer pattern'. Null when no recon was available.",
+          "type": ["string", "null"]
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "IntentFilterDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primaryIntentFilter", "filterAxesRanked"],
+      "properties": {
+        "primaryIntentFilter": { "$ref": "#/$defs/IntentFilter" },
+        "alternateIntentFilters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/IntentFilter" }
+        },
+        "wrongFitClickersToRepel": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "filterAxesRanked": {
+          "description": "D-018 ranked axes — higher-power axes first.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "situation_or_event",
+              "role",
+              "credential",
+              "geography",
+              "income",
+              "behavior",
+              "belief",
+              "awareness_stage"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "IntentFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intentFilterId",
+        "openingLine",
+        "filterAxis",
+        "repulsionStrength",
+        "qualificationStrength",
+        "complianceSafeGrammar",
+        "rationale"
+      ],
+      "properties": {
+        "intentFilterId": {
+          "description": "Agent-generated token (e.g., 'intent-001'). Remapped to UUID by the orchestrator.",
+          "type": "string",
+          "minLength": 1
+        },
+        "openingLine": { "type": "string", "minLength": 1 },
+        "filterAxis": {
+          "type": "string",
+          "enum": [
+            "situation_or_event",
+            "role",
+            "credential",
+            "geography",
+            "income",
+            "behavior",
+            "belief",
+            "awareness_stage"
+          ]
+        },
+        "repulsionStrength": {
+          "description": "0–1 normalized. >=0.85 required when offer demands strong qualification (D-018 hard rule).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "qualificationStrength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "complianceSafeGrammar": {
+          "description": "D-013: conditional grammar ('Have you experienced X?') required. False indicates grammar drift; compliance_lint should catch this.",
+          "type": "boolean"
+        },
+        "rationale": { "type": "string", "minLength": 1 },
+        "reconBasis": {
+          "description": "Session C extension. One-sentence prose grounding this intent filter in specific recon rows — typically a competitiveRecon.anti_patterns_to_avoid entry the filter is designed to neutralize, or a competitiveRecon.white_space.audience entry the filter is qualifying for. Null when no recon was available at generation time.",
+          "type": ["string", "null"]
+        },
+        "antiTargetSignals": {
+          "description": "Session C extension. Anti-pattern tags from competitiveRecon.anti_patterns_to_avoid this filter is designed to repel (e.g., ['athletic_only_imagery'] when the filter qualifies for non-athletic individuals). Drawn from the recon's anti_patterns_to_avoid[].anti_pattern vocabulary. Empty array when no recon was available OR no anti-target alignment applies.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

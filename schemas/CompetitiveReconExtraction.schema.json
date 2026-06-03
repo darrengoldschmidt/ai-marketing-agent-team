@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/CompetitiveReconExtraction.schema.json",
+  "title": "CompetitiveReconExtraction",
+  "description": "Per-ad vision-LLM extraction row produced by Phase A of the competitive-recon agent. One row per AdsLibraryEntry the agent has visually examined (via its multimodal Read tool, per D-040). The aggregate-pass in Phase B reads these rows and produces a single CompetitiveRecon payload per cycle. Persisted to marketing.competitive_recon_extractions. Mirrors the marketing.creative_attributes shape (D-008) but operates on COMPETITOR ads (not our own produced_assets). extraction_attempt_count CHECK 1..3 matches D-008 / D-019 discipline — fourth attempt is a human-review halt, not auto-retry. See .claude/agents/competitive-recon.md and DECISIONS.md D-040.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "business_id",
+    "cycle_id",
+    "ad_archive_id",
+    "page_name",
+    "matched_query",
+    "extracted_at",
+    "model_used",
+    "extraction_attempt_count",
+    "hook_pattern",
+    "meta_angle",
+    "primary_visual_style",
+    "offer_type",
+    "longevity_bucket"
+  ],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row this recon ran for (D-025). The competitor signal is interpreted RELATIVE to this business's positioning.",
+      "type": "string",
+      "minLength": 1
+    },
+    "cycle_id": {
+      "description": "Per-cycle identifier — same value the orchestrator threads through the rest of the cycle's artifacts (matches research_cycle.cycle_id).",
+      "type": "string",
+      "minLength": 1
+    },
+    "ad_archive_id": {
+      "description": "Meta Ads Library numeric ID (string) of the ad this extraction describes. Joins back to ads_library_snapshot[i].ad_archive_id in the ResearchCorpus.",
+      "type": "string",
+      "minLength": 1
+    },
+    "page_name": {
+      "description": "Advertiser page name as captured at scrape time. Denormalized from AdsLibraryEntry for fast read.",
+      "type": "string",
+      "minLength": 1
+    },
+    "matched_query": {
+      "description": "Search term that surfaced this ad — competitor name OR adjacent-market keyword. Denormalized from AdsLibraryEntry.",
+      "type": "string",
+      "minLength": 1
+    },
+    "extracted_at": {
+      "description": "ISO 8601 timestamp when the vision pass completed for this ad.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "model_used": {
+      "description": "Vision LLM identifier (e.g., 'claude-sonnet-4-6'). TEXT not enum — the locked-model list lives in AGENT.md / D-007 / D-040. Persisted for replay.",
+      "type": "string",
+      "minLength": 1
+    },
+    "extraction_cost_usd": {
+      "description": "Per-extraction cost in USD. Token-priced when the call routes through the Claude Code subagent (subscription-billed per D-040); 0.0 is acceptable when the cost is absorbed by the subscription. Persisted for accounting symmetry with creative_attributes.",
+      "type": "number",
+      "minimum": 0
+    },
+    "extraction_attempt_count": {
+      "description": "CHECK 1..3 mirrors D-008 / D-019 regeneration cap. Fourth attempt is a human-review halt rather than auto-retry.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "screenshot_local_path": {
+      "description": "file:// URI of the local screenshot the vision pass read. Null when the ad had no downloadable screenshot (CDN URL expired, parser missed it, etc.) and the extraction fell back to copy-only.",
+      "type": ["string", "null"]
+    },
+    "vision_input_present": {
+      "description": "true when the extraction had image bytes to look at; false when it ran copy-only (primary_text + headline + description only). Sets a credibility floor for downstream readers.",
+      "type": "boolean"
+    },
+    "hook_pattern": {
+      "description": "Short tag naming the hook archetype the ad uses (e.g., 'leader_culture_workshop', 'discount_offer', 'free_training_funnel', 'before_after_transformation', 'identity_callout_athlete'). FINE-GRAINED. The aggregate pass groups by this tag. The meta_angle field below is the COARSE rollup into one of the 6 operator-vocabulary buckets for cross-campaign Analytics joins.",
+      "type": "string",
+      "minLength": 1
+    },
+    "meta_angle": {
+      "description": "D-061 — closed enum mapping the fine-grained hook_pattern to one of the 6 operator-vocabulary buckets (curiosity / contrarian / pattern_interrupt / question / stat_flash / other). When the vision pass categorizes a competitor ad, it ALSO assigns the meta_angle that the hook falls into. Analytics' D-021 axis rollups join on meta_angle to surface cross-campaign signal ('curiosity hooks outperformed contrarian by 30% in the sleep-supplement vertical'). 'other' should only fire when none of the five fits — defaulting to 'other' for >25% of ads is a signal the vocabulary needs revision.",
+      "type": "string",
+      "enum": [
+        "curiosity",
+        "contrarian",
+        "pattern_interrupt",
+        "question",
+        "stat_flash",
+        "other"
+      ]
+    },
+    "hook_text_normalized": {
+      "description": "Short paraphrase of the actual hook copy (≤ 200 chars). Used by Research/Positioning's Hook Engineering phase to cross-check market over-claiming.",
+      "type": ["string", "null"]
+    },
+    "primary_visual_style": {
+      "description": "One of the 6 fixed style presets the Director will choose from later (Session D). The agent's job here is to classify what the COMPETITOR ran, so the Director can pick a contrasting or aligned style with intent. 'hypermotion' added 2026-05-17 per D-060 — Higgsfield Marketing Studio's fast-paced premium product-launch video format; flag when the competitor video shows fast cuts (≤1s/shot) + dynamic camera moves (zoom-in / orbit / tracking) over a hero product.",
+      "type": "string",
+      "enum": [
+        "editorial_documentary",
+        "typographic_poster",
+        "pov_native",
+        "environmental_gritty",
+        "framework_diagram",
+        "hypermotion"
+      ]
+    },
+    "secondary_visual_styles": {
+      "description": "Optional secondary style flags — additive tags layered on top of primary_visual_style (e.g., 'text_overlay_bold', 'checklist_in_image', 'before_after_split', 'founder_talking_head'). Free-form per-extraction tags; aggregation surfaces only those that fire across ≥ 3 ads.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "offer_type": {
+      "description": "What the ad is selling. Closed enum captures the offer-funnel archetype.",
+      "type": "string",
+      "enum": [
+        "free_webinar",
+        "free_training",
+        "lead_magnet",
+        "discount_offer",
+        "trial_signup",
+        "direct_purchase",
+        "book_call",
+        "newsletter_signup",
+        "app_install",
+        "brand_awareness",
+        "unknown"
+      ]
+    },
+    "longevity_days": {
+      "description": "Days between first_seen and the scrape date. Null when first_seen wasn't captured. Drives the longevity_bucket classification.",
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "longevity_bucket": {
+      "description": "Bucketed longevity. 'unknown' when first_seen wasn't captured.",
+      "type": "string",
+      "enum": [
+        "under_30d",
+        "30_to_90d",
+        "90_to_365d",
+        "over_365d",
+        "unknown"
+      ]
+    },
+    "audience_signal": {
+      "description": "Who the ad is targeting, as inferred from copy + imagery. Short free-form tag (e.g., 'athletic_coaches', 'high_performers_male', 'parents_of_athletes', 'corporate_leaders'). The aggregate pass clusters by this tag.",
+      "type": ["string", "null"]
+    },
+    "anti_pattern_flags": {
+      "description": "Tags identifying patterns this ad uses that are anti-patterns FOR the business under recon (e.g., 'explicit_outcome_promise', 'cherry_picked_testimonial', 'athletic_only_imagery'). The Director downstream will refuse variants that collide with high-frequency anti-patterns. The agent prompt documents the anti-pattern taxonomy.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "differentiation_notes": {
+      "description": "One-sentence prose: what this ad's positioning is, and where the white-space is relative to the business under recon. Read by Research/Positioning's Intent Filter Design phase (Session C).",
+      "type": ["string", "null"]
+    },
+    "extraction_notes": {
+      "description": "Free-form notes about the extraction (e.g., 'no_local_screenshot_available — copy-only extraction', 'unusual_format — carousel with text-heavy panels', 'ambiguous_offer_type — flagged unknown').",
+      "type": "string"
+    }
+  }
+}

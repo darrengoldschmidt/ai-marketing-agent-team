@@ -1,0 +1,95 @@
+{
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "researchAndPositioning": {
+    "audienceExcavation": {
+      "customerSegments": [
+        {
+          "segmentName": "Desk-lunch working adults",
+          "description": "Office or hybrid workers eating lunch at their desk four or more weekdays per week."
+        }
+      ],
+      "antiCustomerProfile": {
+        "description": "Home-cooking enthusiasts who already meal-prep for fitness goals. They want raw ingredients and macros, not portioned cook-then-chilled lunches at a fixed price.",
+        "disqualifyingTraits": ["already meal-preps from scratch weekly", "tracks macros daily"],
+        "reasoning": "The offer competes with takeout, not with home cooking. Targeting from-scratch preppers attracts complainers, not converters."
+      },
+      "voiceOfCustomerQuotes": [
+        {
+          "vocId": "voc-001",
+          "text": "I waste twenty minutes every morning deciding what to do about lunch.",
+          "source_url_or_file": "operator_field_notes_2026_q1.md",
+          "is_assumption": false
+        }
+      ],
+      "painPoints": ["Daily lunch-decision overhead", "Takeout-ticket creep"],
+      "desires": ["A one-time Sunday decision", "Predictable per-meal cost"],
+      "objections": ["What if a meal is bad", "What about Friday leftovers"],
+      "buyingTriggers": ["Returning to office after remote stretch", "Office stipend cut"],
+      "wrongFitClickRisks": ["Home-cooking enthusiasts who want raw ingredients"],
+      "emotionalDrivers": ["Mental-load relief"],
+      "practicalDrivers": ["Per-meal cost vs takeout ticket"],
+      "customerLanguage": ["desk lunch", "weekday lunch", "Sunday prep"],
+      "assumptions": ["Operator hypothesis: mental-load relief dominates per-meal cost"]
+    },
+    "hookEngineering": {
+      "hookLibrary": [
+        {
+          "hookId": "hook-001",
+          "hookText": "One Sunday decision. Five weekday lunches.",
+          "awarenessStage": "problem_aware",
+          "sourceVOCIds": ["voc-001"],
+          "specificityScore": 8,
+          "aiTellsRisk": "low",
+          "complianceRisk": "low",
+          "targetingSignalDensity": 2
+        },
+        {
+          "hookId": "hook-002",
+          "hookText": "Five lunches, one box, every Sunday.",
+          "awarenessStage": "problem_aware",
+          "sourceVOCIds": ["voc-001"],
+          "specificityScore": 7,
+          "aiTellsRisk": "low",
+          "complianceRisk": "low",
+          "targetingSignalDensity": 2
+        },
+        {
+          "hookId": "hook-003",
+          "hookText": "Skip the morning lunch decision. We ship Sunday.",
+          "awarenessStage": "solution_aware",
+          "sourceVOCIds": ["voc-001"],
+          "specificityScore": 7,
+          "aiTellsRisk": "low",
+          "complianceRisk": "low",
+          "targetingSignalDensity": 1
+        }
+      ]
+    },
+    "intentFilterDesign": {
+      "primaryIntentFilter": {
+        "intentFilterId": "intent-001",
+        "openingLine": "Do you eat lunch at your desk four or more weekdays a week?",
+        "filterAxis": "behavior",
+        "repulsionStrength": 0.82,
+        "qualificationStrength": 0.74,
+        "complianceSafeGrammar": true,
+        "rationale": "Targets the desk-lunch behavior the segment shares; repels home-cooking enthusiasts who do not match."
+      },
+      "filterAxesRanked": [
+        "situation_or_event",
+        "behavior",
+        "role"
+      ]
+    },
+    "positioningStatement": "For working adults who eat lunch at their desk, the box is a single Sunday decision that covers the workweek.",
+    "mainPromise": "One Sunday decision covers five weekday lunches.",
+    "supportingProofPoints": [],
+    "messagePillars": ["Mental-load relief", "Per-meal cost predictability"],
+    "anglesToTest": ["Single-decision framing", "Per-meal cost vs takeout"],
+    "anglesToAvoid": ["Aspirational health framing"],
+    "recommendedCTA": "Start trial week",
+    "notesForCopywriter": "Lean problem-aware. Show the food. No lifestyle stock imagery."
+  },
+  "nextAgentsToRun": ["creative-and-copy"]
+}

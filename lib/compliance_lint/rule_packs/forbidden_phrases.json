@@ -1,0 +1,28 @@
+{
+  "rule_pack_id": "forbidden_phrases",
+  "rule_pack_version": "0.1.0",
+  "description": "Baseline forbidden-phrase regex pack. This committed file holds only illustrative shape stubs. Per-business forbidden phrases come from marketing.business_profiles.forbidden_claims at runtime and are merged in by the executor as dynamic 'fbd_dyn_NNN' rules. Per D-024, no client-specific phrases live here.",
+  "rules": [
+    {
+      "rule_id": "fbd_001_competitor_disparagement_shape",
+      "pattern": "(?i)\\bbetter\\s+than\\s+(any|every|all)\\s+(other|competing)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: competitor disparagement and unsupported superiority claims",
+      "suggested_fix": "Describe your own product on its merits without comparative framing"
+    },
+    {
+      "rule_id": "fbd_002_absolute_superlative_shape",
+      "pattern": "(?i)\\bthe\\s+(only|number\\s*one|#\\s*1)\\s+(solution|product|service|app|platform)\\b",
+      "severity": "warn",
+      "rationale": "Meta policy: unsupported absolute superlative claims",
+      "suggested_fix": "Use specific, verifiable language ('a popular choice for X') instead of absolute superlatives"
+    },
+    {
+      "rule_id": "fbd_003_unverified_endorsement_shape",
+      "pattern": "(?i)\\b(endorsed|approved|certified)\\s+by\\s+(experts|professionals|authorities)\\b",
+      "severity": "block",
+      "rationale": "Meta policy: endorsement claims require named, verifiable sources",
+      "suggested_fix": "Name the specific endorsing entity and link to a verifiable source, or remove the claim"
+    }
+  ]
+}

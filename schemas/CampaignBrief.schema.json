@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/CampaignBrief.schema.json",
+  "title": "CampaignBrief",
+  "description": "Output of the Head of Marketing agent (#1). The single strategic artifact that downstream agents (Ads Plumbing Layer 0, Research and Positioning, Creative and Copy, Meta Campaign) consume. Persisted to marketing.campaign_briefs. See .claude/agents/head-of-marketing.md and 7agentsPlan.md §1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaignBrief"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of the marketing.business_profiles row this brief is for (D-025). Required top-level on every agent contract; the orchestrator pre-fetches the row and passes it alongside the agent invocation.",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaignBrief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "campaignName",
+        "campaignGoal",
+        "primaryObjective",
+        "funnelType",
+        "offerToPromote",
+        "targetAudienceSummary",
+        "mainPainPoint",
+        "mainDesire",
+        "primaryAngle",
+        "secondaryAngles",
+        "recommendedMetaObjective",
+        "recommendedBudgetRange",
+        "recommendedTestDuration",
+        "successMetrics",
+        "requiredAssets",
+        "knownRisks",
+        "missingInformation",
+        "includeMarketControl",
+        "nextAgentsToRun"
+      ],
+      "properties": {
+        "campaignName": {
+          "description": "Short human-readable campaign label. Not a client name (D-024). Will later be remapped to a CLI-safe name by the Meta Campaign agent per D-012's naming regex.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "campaignGoal": {
+          "description": "One sentence: what business outcome this campaign is trying to achieve.",
+          "type": "string",
+          "minLength": 1
+        },
+        "primaryObjective": {
+          "description": "Strategic objective in plain English (e.g., 'Lead generation', 'Drive booking calls'). Distinct from recommendedMetaObjective.",
+          "type": "string",
+          "minLength": 1
+        },
+        "funnelType": {
+          "description": "End-to-end user path. Must reflect assets actually available.",
+          "type": "string",
+          "minLength": 1
+        },
+        "offerToPromote": {
+          "description": "The specific offer pulled from businessProfile.offer. Quote or paraphrase the profile; do not invent (D-024).",
+          "type": "string",
+          "minLength": 1
+        },
+        "targetAudienceSummary": {
+          "description": "Strategic audience description (psychographic + situational). Not a Meta targeting spec.",
+          "type": "string",
+          "minLength": 1
+        },
+        "mainPainPoint": {
+          "description": "The single pain point the campaign leads with.",
+          "type": "string",
+          "minLength": 1
+        },
+        "mainDesire": {
+          "description": "The single desire the offer fulfills.",
+          "type": "string",
+          "minLength": 1
+        },
+        "primaryAngle": {
+          "description": "Primary strategic positioning angle in one sentence. Direction, not finished copy.",
+          "type": "string",
+          "minLength": 1
+        },
+        "secondaryAngles": {
+          "description": "2–4 alternate angles for the Creative team. Direction, not copy.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "recommendedMetaObjective": {
+          "description": "The likely Meta campaign objective. State uncertainty when the funnel could go either way.",
+          "type": "string",
+          "minLength": 1
+        },
+        "recommendedBudgetRange": {
+          "description": "Daily-budget range. Must respect businessProfile.daily_spend_cap (D-012 hard floor). Conservative defaults if not specified.",
+          "type": "string",
+          "minLength": 1
+        },
+        "recommendedTestDuration": {
+          "description": "Two values: workflow-test duration (pipeline validation) AND performance-test duration (statistically meaningful judgment). The distinction must be explicit.",
+          "type": "string",
+          "minLength": 1
+        },
+        "successMetrics": {
+          "description": "At least one cost metric AND at least one quality metric. Both are mandatory.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "requiredAssets": {
+          "description": "Assets the Creative team will need to produce. Plain-English categories — not finished briefs.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "knownRisks": {
+          "description": "Compliance, audience, claim, or budget risks downstream agents must respect. Pulled from businessProfile.forbidden_claims where relevant.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "missingInformation": {
+          "description": "Honest enumeration of what is unknown or absent. Empty array is acceptable only when nothing is missing. Never fabricate reassurance.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "includeMarketControl": {
+          "description": "Whether this campaign cycle should include a market-control variant — one ad that copies what competitors are already doing, used as a benchmark to compare against the differentiated variants (D-049). Set by Head of Marketing based on the operator's answer to the plain-English question 'Want one ad that copies what competitors are already doing, as a benchmark to compare against? Default is yes.' Empty operator answer defaults to true for THIS cycle only — no persistence; next cycle's Head of Marketing dispatch re-asks fresh. Read downstream by Ideation (slot 5 reservation when true) and Creative Director (anti-pattern-penalty bypass on the flagged variant).",
+          "type": "boolean"
+        },
+        "nextAgentsToRun": {
+          "description": "Downstream agents the orchestrator should invoke. Slug form only (D-026). Typically ['ads-plumbing','research-and-positioning'] for a new cycle.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "ads-plumbing",
+              "head-of-marketing",
+              "research-and-positioning",
+              "creative-and-copy",
+              "meta-campaign",
+              "review",
+              "approval-and-execution",
+              "analytics-and-growth"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

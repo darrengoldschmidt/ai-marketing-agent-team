@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/IdeationReport.schema.json",
+  "title": "IdeationReport",
+  "description": "Output of the ideation agent (Session C of the research-driven agent upgrade). Wide-then-narrow angle scoring against the corpus + recon. Phase A generates 30-50 angle candidates from researchFoundation + researchCorpus + competitiveRecon + researchAndPositioning; Phase B narrows to top 5 via deterministic scoring (lib/ideation/score.py). One row per (business_id, cycle_id) in marketing.ideation_reports. The Director (Session D) reads the top_angles[] to brief variants — each variant's recon_basis + style_preset traces back to one of these angles. See .claude/agents/ideation.md, lib/ideation/score.py, and DECISIONS.md D-040 (vision-via-subagent parallel — ideation has no vision pass; all reasoning routes through the subagent's text path).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "cycle_id", "ideationReport"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025). Single value — ideation NEVER blends across businesses.",
+      "type": "string",
+      "minLength": 1
+    },
+    "cycle_id": {
+      "description": "Per-cycle identifier — same value the orchestrator threads through every other artifact this cycle. Joins to marketing.research_cycle.cycle_id + marketing.competitive_recon.cycle_id.",
+      "type": "string",
+      "minLength": 1
+    },
+    "ideationReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_end", "n_candidates_generated", "n_candidates_scored", "top_angles", "notes"],
+      "properties": {
+        "window_end": {
+          "description": "ISO-8601 right edge of the underlying recon window (typically = competitive_recon.window_end).",
+          "type": "string",
+          "format": "date-time"
+        },
+        "n_candidates_generated": {
+          "description": "Phase A wide-generation count. Plan target is 30-50; this field carries the actual count for downstream diagnostic reads.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_candidates_scored": {
+          "description": "Phase B deterministic-scoring count. Typically equals n_candidates_generated; less when Phase B dropped malformed candidates.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "top_angles": {
+          "description": "Ranked top-5 angles the Director (Session D) briefs variants from. Each entry carries the full angle dict plus its scores and rank. minItems 1 (cold-start tolerance: when Phase A produced fewer than 5 viable candidates, top_angles may have 1-4 entries).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/RankedAngle" }
+        },
+        "all_candidates": {
+          "description": "Full Phase A wide list with Phase B scores attached. Optional — when omitted, only top_angles persists. Useful for post-mortem and for the Director to read alternative paths.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/RankedAngle" }
+        },
+        "scoring_weights": {
+          "description": "Weights applied to the four scoring axes when computing composite rank. Persisted so a future weight-change is auditable. Defaults documented in lib/ideation/score.py.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["real_pain_match", "anti_pattern_collision", "white_space_fit", "brand_voice_fit"],
+          "properties": {
+            "real_pain_match": { "type": "number", "minimum": 0, "maximum": 1 },
+            "anti_pattern_collision": { "type": "number", "minimum": 0, "maximum": 1 },
+            "white_space_fit": { "type": "number", "minimum": 0, "maximum": 1 },
+            "brand_voice_fit": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "inputs_summary": {
+          "description": "Snapshot of which research surfaces were available at scoring time. Lets the Director downstream judge credibility — e.g., 'recon_n=151 but reddit_threads=0 so real_pain_match leans on competitiveRecon.white_space.audience rather than VOC quotes'.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["research_corpus_present", "competitive_recon_present", "research_foundation_present"],
+          "properties": {
+            "research_corpus_present": { "type": "boolean" },
+            "competitive_recon_present": { "type": "boolean" },
+            "research_foundation_present": { "type": "boolean" },
+            "research_and_positioning_present": { "type": "boolean" },
+            "n_reddit_threads": { "type": "integer", "minimum": 0 },
+            "n_competitor_ads_extracted": { "type": "integer", "minimum": 0 },
+            "n_anti_patterns_to_avoid": { "type": "integer", "minimum": 0 },
+            "n_white_space_claims": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "notes": {
+          "description": "Free-form agent notes (e.g., 'reddit_threads empty — real_pain_match leans on competitiveRecon.white_space.audience signal', 'low_recon_sample n=3, top_angles ranked as directional').",
+          "type": "string"
+        }
+      }
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['creative-and-copy'] after ideation completes.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth",
+          "competitive-recon",
+          "ideation"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "RankedAngle": {
+      "description": "One ideation angle candidate with Phase B scores attached. The Director (Session D) reads angle.headline + angle.hook_pattern + angle.style_preset_proposed when briefing variants. The Director's variantPlan[i].recon_basis traces back to this angle.angle_id.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "angle_id",
+        "headline",
+        "pain_named",
+        "hook_pattern",
+        "meta_angle",
+        "offer_type_proposed",
+        "audience_signal_implied",
+        "style_preset_proposed",
+        "scores",
+        "rank"
+      ],
+      "properties": {
+        "angle_id": {
+          "description": "Agent-generated token, snake_case (e.g., 'calm-direct-individual-trial'). Stable across the cycle so the Director can reference it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "headline": {
+          "description": "One short sentence the angle hangs on. Not finished ad copy — direction for the Director to brief variants from.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pain_named": {
+          "description": "The specific audience pain this angle addresses. Should match a VOC quote OR a researchFoundation.audience_pain_theme OR a competitiveRecon.white_space.audience claim — set in supporting_evidence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hook_pattern": {
+          "description": "Short snake_case tag — vocabulary matches competitiveRecon.hook_pattern (the Director downstream can directly compare). FINE-GRAINED — e.g., 'before_after_proof', 'fear_what_if', 'social_proof_count'. The meta_angle field below is the COARSE rollup of this fine tag into one of the 6 operator-vocabulary buckets for cross-campaign Analytics rollups.",
+          "type": "string",
+          "minLength": 1
+        },
+        "meta_angle": {
+          "description": "D-061 — closed enum mapping the fine-grained hook_pattern to one of the 6 operator-vocabulary buckets named in the YOUTUBEtranscript: curiosity ('what if', 'the surprising X', 'I never realized…'), contrarian ('everyone says X, but actually Y'), pattern_interrupt (visual / format jolt: typographic poster, oversized text, unexpected composition), question (direct interrogative hook), stat_flash (a single dominant number / statistic), other (fallback when none of the five fits — RARE; defaulting to 'other' for >25% of angles is a sign the vocabulary needs revision). Analytics' D-021 axis rollups join on meta_angle so cross-campaign learning surfaces 'curiosity hooks outperformed contrarian by 30%' rather than at the noisier hook_pattern granularity.",
+          "type": "string",
+          "enum": [
+            "curiosity",
+            "contrarian",
+            "pattern_interrupt",
+            "question",
+            "stat_flash",
+            "other"
+          ]
+        },
+        "offer_type_proposed": {
+          "description": "Closed enum, matches competitiveRecon.offer_types vocabulary.",
+          "type": "string",
+          "enum": [
+            "free_webinar",
+            "free_training",
+            "lead_magnet",
+            "discount_offer",
+            "trial_signup",
+            "direct_purchase",
+            "book_call",
+            "newsletter_signup",
+            "app_install",
+            "brand_awareness",
+            "unknown"
+          ]
+        },
+        "audience_signal_implied": {
+          "description": "Short free-form tag for who this angle targets (e.g., 'high_performing_individual_non_athletic'). Matches the competitiveRecon vocabulary.",
+          "type": "string",
+          "minLength": 1
+        },
+        "style_preset_proposed": {
+          "description": "Closed enum — one of the 6 fixed style presets (D-060 extension added 'hypermotion' 2026-05-17). The Director's variant.style_preset SHOULD inherit this but is not forced to (the Director may override with a justification in complianceNotes). NOTE: 'hypermotion' is video-only — when an ideation angle proposes it, the Director MUST route the variant to a video backend (Cinematic Studio 3.0 / Soul via Higgsfield) per D-060's routing constraint.",
+          "type": "string",
+          "enum": [
+            "editorial_documentary",
+            "typographic_poster",
+            "pov_native",
+            "environmental_gritty",
+            "framework_diagram",
+            "hypermotion"
+          ]
+        },
+        "supporting_evidence": {
+          "description": "Up to 5 short evidence lines naming WHERE in the upstream research this angle is grounded. e.g., 'recon.white_space.visual=editorial_documentary prevalence=0.00%', 'recon.anti_patterns_to_avoid=athletic_only_imagery freq=3 → this angle is calm-direct individual to avoid', 'rap.audienceExcavation.painPoints[2]=keeps_looping_after_mindfulness_apps'.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        },
+        "scores": {
+          "description": "Phase B deterministic scores. All 0..1. real_pain_match = overlap with VOC quotes + audience pain themes. anti_pattern_collision = overlap with recon.anti_patterns_to_avoid (LOWER is better — composite math flips it). white_space_fit = overlap with recon.white_space claims. brand_voice_fit = compliance with brand_voice.imagery_rules + anti_patterns_in_copy.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["real_pain_match", "anti_pattern_collision", "white_space_fit", "brand_voice_fit", "composite"],
+          "properties": {
+            "real_pain_match": { "type": "number", "minimum": 0, "maximum": 1 },
+            "anti_pattern_collision": { "type": "number", "minimum": 0, "maximum": 1 },
+            "white_space_fit": { "type": "number", "minimum": 0, "maximum": 1 },
+            "brand_voice_fit": { "type": "number", "minimum": 0, "maximum": 1 },
+            "composite": {
+              "description": "Weighted sum: weights.real_pain_match*real_pain_match + weights.white_space_fit*white_space_fit + weights.brand_voice_fit*brand_voice_fit - weights.anti_pattern_collision*anti_pattern_collision. Normalized to [0, 1] by clamping. NULL only when the parent RankedAngle carries is_market_control=true (D-049) — the reserved slot 5 is selected by reservation, not by composite ranking, so no honest composite exists.",
+              "anyOf": [
+                { "type": "number", "minimum": 0, "maximum": 1 },
+                { "type": "null" }
+              ]
+            }
+          }
+        },
+        "rank": {
+          "description": "Integer rank position. 1 = top angle. Unique within top_angles[]; may repeat across top_angles vs all_candidates only in rare tie-break scenarios where the agent prompt documents which copy is canonical.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "is_market_control": {
+          "description": "True when this angle was reserved as the market-control benchmark slot (D-049) — slot 5 of top_angles[] when the upstream CampaignBrief.includeMarketControl is true. The angle is drawn from the highest-prevalence competitiveRecon.hook_patterns[i] row, bypassing the anti_pattern_collision penalty. When true, scores.composite MUST be null (the angle is selected by reservation, not by composite ranking). The Director downstream reads this flag and surfaces it in complianceNotes; the Director's anti-pattern scoring does NOT penalize the matching variant. Defaults false on every non-reserved angle.",
+          "type": "boolean",
+          "default": false
+        },
+        "reasoning": {
+          "description": "One short paragraph (3-5 sentences): why this angle ranks where it ranks. Cites specific recon rows or VOC quotes. The Director reads this when briefing variants. For market-control angles (is_market_control=true), this field names which recon hook_pattern row was reserved and at what prevalence, plus an explicit note that the angle is the benchmark slot — not a differentiation play.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

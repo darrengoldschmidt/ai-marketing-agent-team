@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/CompetitiveRecon.schema.json",
+  "title": "CompetitiveRecon",
+  "description": "Phase B output of the competitive-recon agent. The deterministic aggregate-pass reads every CompetitiveReconExtraction row for this cycle (one per ad) and produces this rolled-up CompetitiveRecon payload — the artifact Research/Positioning (Session C), Ideation (Session C), and the Director (Session D) consume to ground their work in real running ads rather than training-data defaults. One row per cycle in marketing.competitive_recon (keyed on business_id + cycle_id). Mirror the surfaced[]-row shape conventions of CreativeLearning.schema.json — every aggregated entry carries a `prevalence` (how many competitor ads exhibit the pattern) and `sample_size` (how many ads contributed to the rollup window). See .claude/agents/competitive-recon.md and DECISIONS.md D-040.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "business_id",
+    "cycle_id",
+    "window_end",
+    "n_extractions",
+    "competitiveRecon"
+  ],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025). Single value — competitive recon NEVER blends across businesses.",
+      "type": "string",
+      "minLength": 1
+    },
+    "cycle_id": {
+      "description": "Per-cycle identifier — same value the orchestrator threads through every other artifact this cycle. Joins to marketing.research_cycle.cycle_id.",
+      "type": "string",
+      "minLength": 1
+    },
+    "window_end": {
+      "description": "ISO-8601 right edge of the rollup window (typically = scraped_at of the underlying corpus). The aggregate is a snapshot — re-running on a fresh corpus produces a fresh window.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "n_extractions": {
+      "description": "Total CompetitiveReconExtraction rows that contributed to this aggregate. Floor for downstream agents reading prevalence/sample_size: rollups under n_extractions < 10 should be read as directional, not decisive (the agent prompt's hard rule).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "n_ads_with_vision_input": {
+      "description": "Subset of n_extractions where vision_input_present=true. When this is much smaller than n_extractions, the recon is leaning on copy-only extraction (lower signal on visual_styles, full signal on hook/offer).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "competitiveRecon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hook_patterns",
+        "visual_styles",
+        "offer_types",
+        "longevity_buckets",
+        "anti_patterns_to_avoid",
+        "white_space"
+      ],
+      "properties": {
+        "hook_patterns": {
+          "description": "Hook archetypes seen across the corpus, prevalence-ranked. Research/Positioning's Hook Engineering phase (Session C) scores its candidates against this list — over-claimed = deprioritize, under-claimed = opportunity. FINE-GRAINED — the meta_angles aggregate below provides the COARSE rollup into operator vocabulary.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/HookPatternRow" }
+        },
+        "meta_angles": {
+          "description": "D-061 — aggregate meta_angle distribution paralleling hook_patterns at the operator-vocabulary granularity (curiosity / contrarian / pattern_interrupt / question / stat_flash / other). Derived deterministically by lib/competitive_recon/aggregate.py from the per-ad meta_angle classifications in CompetitiveReconExtraction. Lets Analytics' cross-campaign rollups (D-021) compare 'is the market currently dominated by curiosity hooks or by stat_flash hooks?' at the operator's stated coarse-grained vocabulary, without having to group the noisier hook_patterns table by hand.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/MetaAngleRow" }
+        },
+        "visual_styles": {
+          "description": "Visual-style mix the market is running. The Director (Session D) chooses style_preset per variant with this as input — leaning into white-space, away from saturated styles.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/VisualStyleRow" }
+        },
+        "offer_types": {
+          "description": "Offer-funnel mix the market is running. Often a stronger signal than hook patterns — what competitors are SELLING is hard to fake.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/OfferTypeRow" }
+        },
+        "longevity_buckets": {
+          "description": "Distribution of ad longevity across the corpus. Long-running ads (90d+) signal what's working; under_30d signals what's being tested.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/LongevityBucketRow" }
+        },
+        "anti_patterns_to_avoid": {
+          "description": "Anti-pattern flags that recurred ≥ 2 times across the corpus, ranked by frequency. The Director downstream refuses variants whose visualSpec or copy collides with high-frequency anti-patterns; the Review agent uses this list as one input to its judgment pass.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/AntiPatternRow" }
+        },
+        "white_space": {
+          "description": "The inverse — patterns that are RARE or absent despite the audience being there. These are the spaces the Director should lean INTO. Sourced from the difference between the business's positioning (per business_profile + ResearchFoundation when available) and what competitors are over-claiming.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/WhiteSpaceRow" }
+        },
+        "notes": {
+          "description": "Free-form aggregate notes (e.g., 'n_ads_with_vision_input=151/151', '8 of 12 high-prevalence hooks are aggressive sports-psych framing — calm-direct positioning is white space').",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "MetaAngleRow": {
+      "description": "D-061 — one row per meta_angle value seen in the corpus, prevalence-ranked. Aggregated deterministically by lib/competitive_recon/aggregate.py from the per-ad meta_angle classifications. Closed-enum keys keep this table small (≤6 rows per recon) and joinable across cycles for cross-campaign Analytics rollups.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["meta_angle", "prevalence", "sample_size"],
+      "properties": {
+        "meta_angle": {
+          "type": "string",
+          "enum": [
+            "curiosity",
+            "contrarian",
+            "pattern_interrupt",
+            "question",
+            "stat_flash",
+            "other"
+          ]
+        },
+        "prevalence": {
+          "description": "Fraction of corpus ads using a hook in this meta_angle bucket (0.0–1.0).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_size": {
+          "description": "Number of distinct ads contributing to this row.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "avg_longevity_days": {
+          "description": "Mean longevity_days across the sample. Higher = this meta_angle is working for the market. Null when no ads in the sample had longevity captured.",
+          "type": ["number", "null"],
+          "minimum": 0
+        }
+      }
+    },
+    "HookPatternRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hook_pattern", "prevalence", "sample_size"],
+      "properties": {
+        "hook_pattern": {
+          "description": "Short tag identifying the hook archetype (same vocabulary as CompetitiveReconExtraction.hook_pattern).",
+          "type": "string",
+          "minLength": 1
+        },
+        "prevalence": {
+          "description": "Fraction of corpus ads using this pattern (0.0–1.0).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_size": {
+          "description": "Number of distinct ads contributing to this row.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "avg_longevity_days": {
+          "description": "Mean longevity_days across the sample. Higher = this hook is working for the market. Null when no ads in the sample had longevity captured.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "example_ad_archive_ids": {
+          "description": "Up to 5 ad_archive_ids from the corpus that exemplify this pattern (for the Director / Ideation to read directly).",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        },
+        "example_hook_texts": {
+          "description": "Up to 5 normalized hook texts from the contributing ads.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        }
+      }
+    },
+    "VisualStyleRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["style_preset", "prevalence", "sample_size"],
+      "properties": {
+        "style_preset": {
+          "description": "One of the 6 fixed style presets (matches CompetitiveReconExtraction.primary_visual_style). 'hypermotion' added 2026-05-17 per D-060 — Higgsfield Marketing Studio's fast-paced premium product-launch video format. Reconnaissance vision passes flag a competitor ad as 'hypermotion' when the video shows fast cuts (≤1s/shot) + premium product-launch register + dynamic camera moves (zoom-in / orbit / tracking) over a hero product.",
+          "type": "string",
+          "enum": [
+            "editorial_documentary",
+            "typographic_poster",
+            "pov_native",
+            "environmental_gritty",
+            "framework_diagram",
+            "hypermotion"
+          ]
+        },
+        "prevalence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "avg_longevity_days": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "example_ad_archive_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        }
+      }
+    },
+    "OfferTypeRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offer_type", "prevalence", "sample_size"],
+      "properties": {
+        "offer_type": {
+          "type": "string",
+          "enum": [
+            "free_webinar",
+            "free_training",
+            "lead_magnet",
+            "discount_offer",
+            "trial_signup",
+            "direct_purchase",
+            "book_call",
+            "newsletter_signup",
+            "app_install",
+            "brand_awareness",
+            "unknown"
+          ]
+        },
+        "prevalence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "avg_longevity_days": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "example_ad_archive_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        }
+      }
+    },
+    "LongevityBucketRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bucket", "prevalence", "sample_size"],
+      "properties": {
+        "bucket": {
+          "type": "string",
+          "enum": [
+            "under_30d",
+            "30_to_90d",
+            "90_to_365d",
+            "over_365d",
+            "unknown"
+          ]
+        },
+        "prevalence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sample_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "AntiPatternRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anti_pattern", "frequency", "sample_size"],
+      "properties": {
+        "anti_pattern": {
+          "description": "Anti-pattern flag tag (vocabulary defined in the agent prompt; e.g., 'explicit_outcome_promise', 'cherry_picked_testimonial').",
+          "type": "string",
+          "minLength": 1
+        },
+        "frequency": {
+          "description": "Number of corpus ads exhibiting this anti-pattern (raw count, not normalized — caller divides by n_extractions if a rate is needed).",
+          "type": "integer",
+          "minimum": 2
+        },
+        "sample_size": {
+          "description": "Mirrors frequency for this row class (each flag fires zero or one time per ad).",
+          "type": "integer",
+          "minimum": 2
+        },
+        "example_ad_archive_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 5
+        }
+      }
+    },
+    "WhiteSpaceRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis", "claim", "rationale"],
+      "properties": {
+        "axis": {
+          "description": "Which axis the white-space sits on: hook / visual / offer / audience.",
+          "type": "string",
+          "enum": ["hook", "visual", "offer", "audience"]
+        },
+        "claim": {
+          "description": "Short tag naming the under-claimed position (e.g., 'calm_direct_voice', 'individual_not_team', 'no_outcome_promise', 'framework_diagram_visual').",
+          "type": "string",
+          "minLength": 1
+        },
+        "rationale": {
+          "description": "One-sentence prose: why this is white-space relative to the rest of the corpus + the business under recon.",
+          "type": "string",
+          "minLength": 1
+        },
+        "supporting_evidence": {
+          "description": "Up to 3 short evidence lines (e.g., 'hook=identity_callout_athlete prevalence 0.42 across 151 ads', 'no anti_pattern=athletic_only_imagery for individual non-athletic adults').",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "maxItems": 3
+        }
+      }
+    }
+  }
+}

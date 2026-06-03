@@ -1,0 +1,101 @@
+{
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999",
+  "brief_id": "00000000-0000-0000-0000-000000000ccc",
+  "metaCampaignPlan": {
+    "campaign": {
+      "name": "TB999|leads|mealprep|trial|v01",
+      "objective": "OUTCOME_LEADS",
+      "specialAdCategory": "NONE",
+      "budgetMode": "daily",
+      "dailyBudgetCents": 2500,
+      "lifetimeBudgetCents": null,
+      "startTime": "2026-05-15T00:00:00Z",
+      "endTime": null,
+      "bidStrategy": "COST_CAP"
+    },
+    "adSets": [
+      {
+        "name": "TB999|leads|mealprep|trial|adset01",
+        "optimizationEvent": "Lead",
+        "targeting": {
+          "geo_locations": {"countries": ["US"]},
+          "age_min": 25,
+          "age_max": 55
+        },
+        "placements": {"automatic": true},
+        "scheduledStart": null,
+        "scheduledEnd": null,
+        "dailyBudgetCents": null,
+        "lifetimeBudgetCents": null,
+        "bidAmountCents": 4500,
+        "attributionWindow": "7d_click_1d_view",
+        "billingEvent": "IMPRESSIONS"
+      }
+    ],
+    "ads": [
+      {
+        "adName": "TB999|leads|mealprep|trial|adset01|v01_single_decision",
+        "adConceptId": "00000000-0000-0000-0000-00000000c001",
+        "variantId": "v01_single_decision",
+        "hookId": "00000000-0000-0000-0000-000000000aaa",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "matrixCoords": null,
+        "adSetIndex": 0,
+        "creative": {
+          "creativeId": null,
+          "producedAssetRefs": [],
+          "primaryText": "Eat lunch at your desk four or more days a week? One Sunday decision, five weekday lunches. Start the trial week and skip the morning lunch decision for a month.",
+          "headline": "One Sunday. Five lunches.",
+          "description": "Trial week available.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v01_single_decision"
+        },
+        "ctaType": "SIGN_UP",
+        "trackingSpecs": {
+          "action.type": "offsite_conversion",
+          "fb_pixel": ["pixel_placeholder"]
+        }
+      },
+      {
+        "adName": "TB999|leads|mealprep|trial|adset01|v02_cost_framing",
+        "adConceptId": "00000000-0000-0000-0000-00000000c002",
+        "variantId": "v02_cost_framing",
+        "hookId": "00000000-0000-0000-0000-000000000aab",
+        "intentFilterId": "00000000-0000-0000-0000-000000000bbb",
+        "matrixCoords": null,
+        "adSetIndex": 0,
+        "creative": {
+          "creativeId": null,
+          "producedAssetRefs": [],
+          "primaryText": "Five weekday lunches in one Sunday box. Per-meal cost lower than the typical takeout ticket in your zip. Trial week available.",
+          "headline": "Five lunches, one box, every Sunday.",
+          "description": "Trial week available.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v02_cost_framing"
+        },
+        "ctaType": "SIGN_UP",
+        "trackingSpecs": {
+          "action.type": "offsite_conversion",
+          "fb_pixel": ["pixel_placeholder"]
+        }
+      }
+    ],
+    "tracking": {
+      "pixelId": "pixel_placeholder",
+      "capiDatasetId": "dataset_placeholder",
+      "conversionEvent": "Lead",
+      "attributionSetting": "7d_click_1d_view"
+    },
+    "budgetGuardrails": {
+      "dailySpendCap": 30.0,
+      "maxCpa": 45.0,
+      "minRoas": null,
+      "namingPatternOverrides": {
+        "business_code": "TB999"
+      }
+    },
+    "status": "planned",
+    "idempotencyKey": null,
+    "notes": "Single ad set, two variants at $25/day daily budget. Bid strategy COST_CAP because businessProfile.max_cpa=45 is non-null; bidAmountCents set to 4500 cents to match. specialAdCategory NONE — meal-prep subscription does not touch sensitive categories. budgetGuardrails snapshot captures D-014 provenance."
+  },
+  "nextAgentsToRun": ["review"]
+}

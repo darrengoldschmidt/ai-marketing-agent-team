@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/ReviewReport.schema.json",
+  "title": "ReviewReport",
+  "description": "Output of the Review agent (#5). Persisted to marketing.review_reports. Two modes: 'pre_launch' (ahead of Approval/Execution, anchored to a meta_campaign_plan) and 'post_analytics' (after a performance report lands, anchored to a performance_report). The Review agent aggregates compliance_lint_results across the variants/assets in the plan, surfaces blockers/warnings/suggestions, and produces a 'approved' | 'rejected' | 'needs_revision' verdict. The Review agent ALWAYS emits status='draft' on initial output — the human gate (Approval) flips it to 'final', and a re-review flips an older row to 'superseded'. See .claude/agents/review.md and 7agentsPlan.md §5.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "reviewReport"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this review is anchored to (strategic anchor — every review lives under a campaign).",
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "compliance_lint_result_ids",
+        "result",
+        "findings",
+        "rationale",
+        "status",
+        "telemetry"
+      ],
+      "properties": {
+        "mode": {
+          "description": "'pre_launch' = review of a meta_campaign_plan ahead of human approval; 'post_analytics' = review of a performance_report after a campaign has run. The if/then below enforces which anchor id (meta_campaign_plan_id vs performance_report_id) must be present per mode.",
+          "type": "string",
+          "enum": ["pre_launch", "post_analytics"]
+        },
+        "meta_campaign_plan_id": {
+          "description": "UUID into marketing.meta_campaign_plans. Required when mode='pre_launch' and must be null when mode='post_analytics' (enforced via if/then below).",
+          "type": ["string", "null"]
+        },
+        "performance_report_id": {
+          "description": "UUID into marketing.performance_reports. Required when mode='post_analytics' and must be null when mode='pre_launch' (enforced via if/then below).",
+          "type": ["string", "null"]
+        },
+        "compliance_lint_result_ids": {
+          "description": "UUIDs into marketing.compliance_lint_results. Aggregated lint runs the Review agent consumed when forming its verdict. May be empty in 'post_analytics' mode (lint already ran pre-launch); should be non-empty in 'pre_launch' mode (the agent prompt enforces — schema floor is permissive).",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "result": {
+          "description": "The Review agent's verdict. 'approved' = ready for human Approval (no blocker findings). 'rejected' = a blocker fired; the upstream agent must redo the work. 'needs_revision' = soft pushback; the upstream agent should iterate but no hard blocker. See if/then below for finding-severity invariants per verdict.",
+          "type": "string",
+          "enum": ["approved", "rejected", "needs_revision"]
+        },
+        "findings": {
+          "description": "Review-agent findings — one entry per concern. Each entry has a severity ('blocker', 'warning', 'suggestion') and a recommended_action. When result='approved', no entry has severity='blocker' (enforced via if/then). When result='rejected', at least one finding is present (enforced via if/then minItems:1 — that at least one has severity='blocker' is enforced by the agent prompt, not the schema, because contains+minContains is not in the supported keyword subset).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Finding" }
+        },
+        "rationale": {
+          "description": "One-paragraph human-readable explanation of the verdict. The schema floor is minLength:1 — the agent contract (Track C prompt) requires substantive rationale (multi-sentence, references specific findings/lint results) for approved verdicts. Honesty: the schema cannot express 'substantive' without semantic checks; the floor is presence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "description": "Row lifecycle. The Review agent ALWAYS emits 'draft' on initial output (enforced by the agent prompt, not the schema enum, because the same row is updated downstream — Approval flips 'draft' → 'final'; a re-review supersedes a 'final' row by writing a new row with status='draft' and flipping the old row to 'superseded'). The enum permits all three values so downstream writes do not need to use a different schema.",
+          "type": "string",
+          "enum": ["draft", "final", "superseded"]
+        },
+        "telemetry": {
+          "description": "D-021 telemetry key set the reviewed plan/report touches. The Analytics agent uses these to join review findings back to creative axes when surfacing patterns across multiple reviews.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["brief_id", "variant_ids", "hook_ids", "intent_filter_ids", "matrix_test_id"],
+          "properties": {
+            "brief_id": {
+              "description": "UUID into marketing.creative_briefs (the brief whose variants are reviewed). Nullable when reviewing a campaign-level artifact with no anchoring brief.",
+              "type": ["string", "null"]
+            },
+            "variant_ids": {
+              "description": "Stable TEXT variant ids touched by this review.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "hook_ids": {
+              "description": "UUIDs into marketing.hook_libraries.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "intent_filter_ids": {
+              "description": "UUIDs into marketing.intent_filters.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "matrix_test_id": {
+              "description": "UUID into marketing.matrix_tests. Null when no matrix test is in play for the reviewed plan.",
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "notes": {
+          "description": "Free-form Review agent notes (e.g., 'two of three lint runs warned on hype-language pack — flagged in findings as warning', 'no post-analytics blockers but ROAS trend negative').",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Mode invariant: mode='pre_launch' requires meta_campaign_plan_id and forbids performance_report_id. The plan-anchor is the strategic artifact the Review agent is judging in this mode.",
+          "if": {
+            "properties": { "mode": { "const": "pre_launch" } },
+            "required": ["mode"]
+          },
+          "then": {
+            "required": ["meta_campaign_plan_id"],
+            "properties": {
+              "meta_campaign_plan_id": { "type": "string", "minLength": 1 },
+              "performance_report_id": { "type": "null" }
+            }
+          }
+        },
+        {
+          "description": "Mode invariant (mirror): mode='post_analytics' requires performance_report_id and forbids meta_campaign_plan_id. The performance report is the artifact the Review agent is judging in this mode.",
+          "if": {
+            "properties": { "mode": { "const": "post_analytics" } },
+            "required": ["mode"]
+          },
+          "then": {
+            "required": ["performance_report_id"],
+            "properties": {
+              "performance_report_id": { "type": "string", "minLength": 1 },
+              "meta_campaign_plan_id": { "type": "null" }
+            }
+          }
+        },
+        {
+          "description": "Result invariant: result='approved' implies no finding has severity='blocker'. Encoded by restricting each findings item's severity enum to ['warning', 'suggestion'] under the then-branch. Items with severity='blocker' fail the items-schema and surface as validation errors.",
+          "if": {
+            "properties": { "result": { "const": "approved" } },
+            "required": ["result"]
+          },
+          "then": {
+            "properties": {
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "severity": { "enum": ["warning", "suggestion"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "Result invariant: result='rejected' implies findings has at least one entry. The agent contract additionally requires at least one entry with severity='blocker', but that requires `contains` + `minContains` (unsupported here) — the agent prompt enforces. The schema floor is minItems:1.",
+          "if": {
+            "properties": { "result": { "const": "rejected" } },
+            "required": ["result"]
+          },
+          "then": {
+            "properties": {
+              "findings": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "nextAgentsToRun": {
+      "description": "Slug form only (D-026). Typically ['approval-and-execution'] when result='approved' in pre_launch mode; ['creative-and-copy'] or ['meta-campaign'] when result='rejected'/'needs_revision'; ['analytics-and-growth'] or ['head-of-marketing'] when reviewing post_analytics. Empty signals 'no auto-route — operator decides'.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "ads-plumbing",
+          "head-of-marketing",
+          "research-and-positioning",
+          "creative-and-copy",
+          "meta-campaign",
+          "review",
+          "approval-and-execution",
+          "analytics-and-growth"
+        ]
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "Finding": {
+      "description": "A Review-agent finding. Distinct from a compliance_lint failed_rule — findings aggregate lint output AND non-lint concerns (strategic mismatches, missing tracking, off-brand voice the lint doesn't catch). Severity hierarchy: blocker > warning > suggestion.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "concern", "recommended_action", "affects"],
+      "properties": {
+        "severity": {
+          "description": "blocker = result must be 'rejected' (or 'needs_revision' for soft cases); warning = non-blocking issue, agent may still 'approved' with explanation; suggestion = optional improvement.",
+          "type": "string",
+          "enum": ["blocker", "warning", "suggestion"]
+        },
+        "concern": {
+          "description": "Short, concrete description of the issue (e.g., 'primary_text references a medical claim flagged by rule_pack medical_claims/cure', 'variant v02 missing CAPI dedup_key in trackingSpecs').",
+          "type": "string",
+          "minLength": 1
+        },
+        "recommended_action": {
+          "description": "One-sentence remediation hint the upstream agent (or operator) should apply (e.g., 'rewrite primary_text removing the cure claim', 'set trackingSpecs.dedup_key per Pixel + CAPI dual-write convention').",
+          "type": "string",
+          "minLength": 1
+        },
+        "affects": {
+          "description": "Which variants / assets this finding applies to. Both arrays default-empty (a finding may be brief-level with no specific variant scope).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["variant_ids", "asset_ids"],
+          "properties": {
+            "variant_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            },
+            "asset_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

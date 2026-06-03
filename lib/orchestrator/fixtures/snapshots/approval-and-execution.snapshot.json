@@ -1,0 +1,56 @@
+{
+  "approvalCard": {
+    "action_id": "00000000-0000-0000-0000-00000000f001",
+    "action_type": "CREATE_PAUSED_META_CAMPAIGN",
+    "affected_resources": {
+      "ads": [
+        {
+          "adConceptId": "00000000-0000-0000-0000-00000000c001",
+          "creativePreviewUrl": null,
+          "cta": "SIGN_UP",
+          "headline": "One Sunday. Five lunches.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v01_single_decision",
+          "primaryText": "Eat lunch at your desk four or more days a week? One Sunday decision, five weekday lunches. Start the trial week and skip the morning lunch decision for a month.",
+          "variantId": "v01_single_decision"
+        },
+        {
+          "adConceptId": "00000000-0000-0000-0000-00000000c002",
+          "creativePreviewUrl": null,
+          "cta": "SIGN_UP",
+          "headline": "Five lunches, one box, every Sunday.",
+          "link": "https://example.test/test999?utm_source=meta&utm_medium=paid_social&utm_campaign=tb999-leads-mealprep-trial-v01&utm_content=v02_cost_framing",
+          "primaryText": "Five weekday lunches in one Sunday box. Per-meal cost lower than the typical takeout ticket in your zip. Trial week available.",
+          "variantId": "v02_cost_framing"
+        }
+      ],
+      "meta_campaign_plan_id": "00000000-0000-0000-0000-00000000d999"
+    },
+    "approval_class": "build",
+    "budget_direction": "na",
+    "cli_command_preview": "meta ads campaign create --name \"TB999|leads|mealprep|trial|v01\" --objective OUTCOME_LEADS --status PAUSED --output json",
+    "expires_at": "2026-05-16T00:00:00Z",
+    "hmac_signature": "stub_sig",
+    "nonce": "stub_nonce_primary",
+    "notes": "Phase 4 dry-run fixture for the test_business_999 meal-prep chain. CREATE_PAUSED_META_CAMPAIGN build-class card; budget_direction='na' since this action does not modify a running campaign's budget. plumbing_status snapshot taken at card-emission time per D-017.",
+    "plumbing_status": {
+      "buildEligible": true,
+      "capi_green": true,
+      "launchEligible": true,
+      "report_id": null
+    },
+    "signed_approve_url": "https://example.test/approve?action_id=00000000-0000-0000-0000-00000000f001&decision=approved&nonce=stub_nonce_primary&expires_at=2026-05-16T00:00:00Z&sig=stub_sig",
+    "signed_edit_url": "https://example.test/approve?action_id=00000000-0000-0000-0000-00000000f001&decision=edit&nonce=stub_nonce_primary&expires_at=2026-05-16T00:00:00Z&sig=stub_sig_edit",
+    "signed_reject_url": "https://example.test/approve?action_id=00000000-0000-0000-0000-00000000f001&decision=rejected&nonce=stub_nonce_primary&expires_at=2026-05-16T00:00:00Z&sig=stub_sig_reject",
+    "summary": "Approve creation of a PAUSED Meta campaign 'TB999|leads|mealprep|trial|v01' (objective OUTCOME_LEADS) for test_business_999. The campaign will be created PAUSED \u2014 no money will be spent on approve. Two ad variants (v01_single_decision, v02_cost_framing) are previewed below; both passed pre-launch Review with verdict='approved'. A separate Launch approval will be required before any ad goes ACTIVE. This is a build-class approval with a 24h expiry window.",
+    "thresholds_snapshot": {
+      "daily_spend_cap": 30.0,
+      "max_cpa": 45.0,
+      "min_roas": null,
+      "naming_pattern_overrides": {
+        "business_code": "TB999"
+      }
+    }
+  },
+  "business_id": "test_business_999",
+  "campaign_brief_id": "00000000-0000-0000-0000-000000000999"
+}

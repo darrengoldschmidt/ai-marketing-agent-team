@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marketing.local/schemas/PerformanceReport.schema.json",
+  "title": "PerformanceReport",
+  "description": "Input shape the Analytics agent (#7) reads. One PerformanceReport per insights-pull-cycle per campaign. Persisted to marketing.performance_reports. The Approval/Execution agent (#6) is the SOLE writer per D-004 single-CLI-chokepoint rule — it invokes `meta ads insights get` via the PULL_META_PERFORMANCE action and writes the resulting row. Analytics reads, never writes. trigger_reason mirrors the marketing.approval_actions.trigger_reason enum exactly so out-of-cycle event-triggered pulls (D-016) carry the right value. Every per_ad_metrics[] entry carries the full D-021 telemetry key set so Analytics can slice cross-campaign learning by axis. See .claude/agents/analytics-and-growth.md and 7agentsPlan.md §7.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["business_id", "campaign_brief_id", "meta_campaign_plan_id", "performanceReport"],
+  "properties": {
+    "business_id": {
+      "description": "UUID of marketing.business_profiles row (D-025).",
+      "type": "string",
+      "minLength": 1
+    },
+    "campaign_brief_id": {
+      "description": "UUID of the marketing.campaign_briefs row this performance pull is anchored to (strategic anchor).",
+      "type": "string",
+      "minLength": 1
+    },
+    "meta_campaign_plan_id": {
+      "description": "UUID of the marketing.meta_campaign_plans row the performance pull covers. Required because performance always anchors to a concrete Meta campaign (a pull with no plan is meaningless). The orchestrator may pass null on legacy / imported rows; the Analytics agent ignores those.",
+      "type": ["string", "null"]
+    },
+    "brief_id": {
+      "description": "UUID of the marketing.creative_briefs row this performance pull is associated with. Nullable: a long-running campaign may outlive its brief after a re-brief mid-flight; the per_ad_metrics entries carry their own brief_id telemetry.",
+      "type": ["string", "null"]
+    },
+    "performanceReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pulled_at",
+        "window_start",
+        "window_end",
+        "trigger_reason",
+        "raw_insights_json",
+        "per_ad_metrics",
+        "per_adset_metrics",
+        "per_campaign_metrics",
+        "action_id"
+      ],
+      "properties": {
+        "pulled_at": {
+          "description": "ISO-8601 wall-clock timestamp when the CLI pull completed (or when the row was synthesized in dry-run / Phase 4 thin-slice mode). Distinct from window_end — pulled_at is system clock; window_end is the right edge of the Meta data window the CLI requested.",
+          "type": "string",
+          "minLength": 1
+        },
+        "window_start": {
+          "description": "ISO-8601 left edge of the Meta data window the pull covered. Nullable when date_preset was used and the CLI did not resolve the window in the response.",
+          "type": ["string", "null"]
+        },
+        "window_end": {
+          "description": "ISO-8601 right edge of the Meta data window the pull covered. Nullable for the same reason as window_start.",
+          "type": ["string", "null"]
+        },
+        "date_preset": {
+          "description": "Meta `--date-preset` shorthand (e.g., 'last_7d', 'last_30d', 'today', 'yesterday', 'lifetime'). Nullable when window_start/_end were passed explicitly.",
+          "type": ["string", "null"]
+        },
+        "trigger_reason": {
+          "description": "Why this pull fired. CHECK MUST match marketing.approval_actions.trigger_reason exactly — the same value flows through the PULL_META_PERFORMANCE approval_actions row into this row.",
+          "type": "string",
+          "enum": [
+            "human_initiated",
+            "scheduled_daily",
+            "scheduled_weekly",
+            "event_meta_policy_diff",
+            "event_cpm_regime_shift",
+            "event_catastrophic_outcome"
+          ]
+        },
+        "raw_insights_json": {
+          "description": "Verbatim JSON the Meta Ads CLI emitted on `meta ads insights get --output json`. Stored as-is for replay traceability — if Meta changes the attribution model or a parsing bug surfaces, the raw JSON lets us re-derive per_ad_metrics deterministically. Approval/Execution writes verbatim; Analytics never mutates.",
+          "type": "object"
+        },
+        "per_ad_metrics": {
+          "description": "Array of per-ad metric rows. Each entry carries the full D-021 telemetry key set so axis rollups read this column without grepping raw_insights_json.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/PerAdMetric" }
+        },
+        "per_adset_metrics": {
+          "description": "Array of per-ad-set metric rows. Used for the Placement and Audience reports.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/PerAdSetMetric" }
+        },
+        "per_campaign_metrics": {
+          "description": "Campaign-level aggregation. Used for the Summary report.",
+          "$ref": "#/$defs/PerCampaignMetric"
+        },
+        "action_id": {
+          "description": "UUID of the marketing.approval_actions row of action_type=PULL_META_PERFORMANCE that produced this performance row (D-004 anchor). Required: every performance row traces back to the CLI invocation that fetched it. Nullable only for legacy/imported rows that pre-date the action ledger.",
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "description": "Free-form notes (e.g., 'CLI emitted a partial response; window resolved to last_3d not last_7d', 'CUSUM regime-shift trigger fired alongside scheduled daily — this row carries trigger_reason=event_cpm_regime_shift').",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "PerAdMetric": {
+      "description": "One per-ad metric row. The D-021 telemetry keys (ad_id + variant_id + hook_id + intent_filter_id + matrix_coords) MUST be present so Analytics axis rollups can group by hook/filter/coords without joining through meta_campaign_plans.ads[].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ad_id",
+        "variant_id",
+        "hook_id",
+        "intent_filter_id",
+        "spend",
+        "impressions",
+        "clicks",
+        "conversions"
+      ],
+      "properties": {
+        "ad_id": {
+          "description": "Meta-side ad ID. The Meta act_xxx-style identifier returned by the CLI.",
+          "type": "string",
+          "minLength": 1
+        },
+        "ad_concept_id": {
+          "description": "UUID into marketing.ad_concepts that anchors this ad's variant. Nullable until the orchestrator joins through the meta_campaign_plan.",
+          "type": ["string", "null"]
+        },
+        "variant_id": {
+          "description": "Stable TEXT variant id (D-021).",
+          "type": "string",
+          "minLength": 1
+        },
+        "hook_id": {
+          "description": "UUID into marketing.hook_libraries (D-021).",
+          "type": "string",
+          "minLength": 1
+        },
+        "intent_filter_id": {
+          "description": "UUID into marketing.intent_filters (D-021).",
+          "type": "string",
+          "minLength": 1
+        },
+        "matrix_coords": {
+          "description": "D-021 telemetry coords (e.g., {\"pain_point\":\"X\",\"identity\":\"Y\"}). Null when no matrix test in play.",
+          "type": ["object", "null"]
+        },
+        "spend": {
+          "description": "USD spend over the window. NUMERIC (not integer cents) because Meta returns sub-dollar precision.",
+          "type": "number",
+          "minimum": 0
+        },
+        "impressions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clicks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conversions": {
+          "description": "Conversion count for the ad's optimization event over the window.",
+          "type": "number",
+          "minimum": 0
+        },
+        "cost_per_action": {
+          "description": "USD cost per conversion (CPA). Null when conversions=0 (division-by-zero); the agent prompt documents this.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "ctr": {
+          "description": "Click-through rate (clicks / impressions). Null when impressions=0.",
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cpm": {
+          "description": "USD cost per 1000 impressions. Null when impressions=0.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "roas": {
+          "description": "Return on ad spend (revenue / spend). Null when business does not track revenue / spend=0.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "placement_breakdown": {
+          "description": "Optional per-placement subdivision when the CLI was passed --breakdowns=placement. Free-form object keyed by placement name (facebook_feed, instagram_stories, ...).",
+          "type": "object"
+        }
+      }
+    },
+    "PerAdSetMetric": {
+      "description": "One per-ad-set metric row.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ad_set_id", "spend", "impressions", "clicks", "conversions"],
+      "properties": {
+        "ad_set_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spend": { "type": "number", "minimum": 0 },
+        "impressions": { "type": "integer", "minimum": 0 },
+        "clicks": { "type": "integer", "minimum": 0 },
+        "conversions": { "type": "number", "minimum": 0 },
+        "cost_per_action": { "type": ["number", "null"], "minimum": 0 },
+        "ctr": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "cpm": { "type": ["number", "null"], "minimum": 0 },
+        "roas": { "type": ["number", "null"], "minimum": 0 },
+        "placement_breakdown": { "type": "object" },
+        "audience_breakdown": {
+          "description": "Optional per-audience subdivision when the CLI was passed --breakdowns=age,gender or similar. Free-form object.",
+          "type": "object"
+        }
+      }
+    },
+    "PerCampaignMetric": {
+      "description": "Campaign-level aggregation. All fields required because Summary report depends on the full set.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spend", "impressions", "clicks", "conversions"],
+      "properties": {
+        "spend": { "type": "number", "minimum": 0 },
+        "impressions": { "type": "integer", "minimum": 0 },
+        "clicks": { "type": "integer", "minimum": 0 },
+        "conversions": { "type": "number", "minimum": 0 },
+        "ctr": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "cpm": { "type": ["number", "null"], "minimum": 0 },
+        "cpa": { "type": ["number", "null"], "minimum": 0 },
+        "roas": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}
